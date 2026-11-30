@@ -1,0 +1,10 @@
+{
+  "logo": "@ZONEC@/assets/zc-logo-3d.png",
+  "base": "@ZONEC@/assets/zc3d-base.jpg",
+  "imageWidth": 3840,
+  "imageHeight": 2400,
+  "cx": 0.5,
+  "cy": 0.475,
+  "w": 0.390625,
+  "logoAspect": 0.4883148831488315
+}

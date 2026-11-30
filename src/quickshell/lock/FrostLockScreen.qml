@@ -84,8 +84,31 @@ FocusScope {
 
     // ---------- data ----------
     readonly property string screenName: screen && screen.name ? screen.name : ""
+    // Hinh nen co logo ghep san: file "<ten>.logo.json" canh anh (logo, base, imageWidth/Height, cx, cy, w).
+    // Man khoa dung anh "base" (khong logo) vi logo da bay vao o avatar; mo khoa thi logo bay ra dung cho cu.
+    readonly property string wallPath: Wallpaper.getWallpaperPath(screenName) || Wallpaper.getWallpaperPath("")
+    property var wallLogo: null
+    FileView {
+        path: root.wallPath && !ZoneStyle.isVideo(root.wallPath) ? root.wallPath.replace(/\.[^./]+$/, "") + ".logo.json" : ""
+        printErrors: false
+        onLoaded: { try { root.wallLogo = JSON.parse(text()); } catch (e) { root.wallLogo = null; } }
+        onLoadFailed: root.wallLogo = null
+        onPathChanged: root.wallLogo = null
+    }
+    // khung logo tren man hinh: anh nen ve kieu PreserveAspectCrop, can giua
+    readonly property rect wallLogoRect: {
+        let L = wallLogo;
+        if (!L || !L.imageWidth || !L.imageHeight || width <= 0) return Qt.rect(0, 0, 0, 0);
+        let s = Math.max(width / L.imageWidth, height / L.imageHeight);
+        let ox = (width - L.imageWidth * s) / 2, oy = (height - L.imageHeight * s) / 2;
+        let w = L.w * L.imageWidth * s;
+        let h = w * (L.logoAspect || (794 / 1626));
+        return Qt.rect(ox + L.cx * L.imageWidth * s - w / 2, oy + L.cy * L.imageHeight * s - h / 2, w, h);
+    }
+    readonly property bool hasWallLogo: wallLogo !== null && wallLogoRect.width > 0 && !!wallLogo.logo
     readonly property string wall: {
-        let p = Wallpaper.getWallpaperPath(screenName) || Wallpaper.getWallpaperPath("");
+        let p = wallPath;
+        if (hasWallLogo && wallLogo.base) return "file://" + wallLogo.base;
         if (p && !ZoneStyle.isVideo(p)) return "file://" + p;
         let c = Caching.getCacheDir("wallpaper");
         return "file://" + c + (screenName ? "/current_wallpaper_" + screenName + ".png" : "/current_wallpaper.png");

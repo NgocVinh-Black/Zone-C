@@ -103,6 +103,12 @@ install_wallpapers() {
 
     if [ -n "$PROJECT_ROOT" ] && [ -d "$PROJECT_ROOT/src/assets/wallpapers" ]; then
         cp -f "$PROJECT_ROOT/src/assets/wallpapers/"* "$wallpaper_dir/" 2>/dev/null || true
+        # wallpapers with a baked-in logo: "<name>.logo.json" points at the logo-free base and the 3D logo
+        # in the installed assets (lock screen and SDDM fly the logo out of the avatar slot)
+        local lj
+        for lj in "$wallpaper_dir/"*.logo.json; do
+            [ -f "$lj" ] && sed -i "s|@ZONEC@|$HOME/.local/share/zone-c/src|g" "$lj"
+        done
     fi
 
     local sync_success=false
@@ -299,6 +305,22 @@ EOF
 # float-cat: bot AI noi tren man hinh khi Claude Code chay (config/float-cat -> ~/.local/share/float-cat).
 # Chay ca khi cai day du lan cap nhat. Mau lay truc tiep tu theme Frost;
 # vi tri bot (~/.local/state/float-cat) giu nguyen.
+# Login and unlock: 5 wrong passwords before pam_faillock locks the account (Arch default is 3), and
+# fprintd restarted after suspend (it keeps the reader claimed otherwise). Fingerprint stays out of
+# /etc/pam.d (sudo/login ask for the password); only the lock screen uses it (lock/pam/fingerprint).
+setup_auth_tweaks() {
+    if [ -f /etc/security/faillock.conf ] && ! grep -qE '^\s*deny\s*=' /etc/security/faillock.conf; then
+        sudo sed -i 's/^#\s*deny = 3/deny = 5/' /etc/security/faillock.conf
+        grep -qE '^\s*deny\s*=' /etc/security/faillock.conf || echo "deny = 5" | sudo tee -a /etc/security/faillock.conf >/dev/null
+    fi
+    if command -v fprintd-list >/dev/null 2>&1 && [ -d /usr/lib/systemd/system-sleep ]; then
+        printf '%s\n' '#!/bin/sh' 'case "$1" in' '    pre) systemctl stop fprintd.service ;;' \
+            '    post) systemctl restart fprintd.service ;;' 'esac' 'exit 0' \
+            | sudo tee /usr/lib/systemd/system-sleep/fprintd-restart >/dev/null
+        sudo chmod 755 /usr/lib/systemd/system-sleep/fprintd-restart
+    fi
+}
+
 deploy_float_cat() {
     local REPO_ROOT="$1"
     local BIN_DIR="$2"

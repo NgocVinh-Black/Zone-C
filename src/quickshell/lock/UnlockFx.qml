@@ -19,10 +19,14 @@ Item {
     readonly property bool active: fly > 0
     visible: active
 
+    // Hinh nen co logo ghep san (FrostLockScreen.wallLogo): logo bay tu o avatar ra dung cho logo tren
+    // hinh nen, khong xoay, khong bi tach theo hai canh cua -> mo cua xong khop lien vao hinh nen.
+    readonly property bool wallMode: lock ? lock.hasWallLogo : false
+    readonly property rect wr: lock ? lock.wallLogoRect : Qt.rect(0, 0, 0, 0)
     // logo at full size in the middle of the screen
-    readonly property real big: Math.round(Math.min(width, height) * 0.36)
-    readonly property real cx: width / 2
-    readonly property real cy: height / 2
+    readonly property real big: wallMode ? Math.round(wr.width + 20) : Math.round(Math.min(width, height) * 0.36)
+    readonly property real cx: wallMode ? wr.x + wr.width / 2 : width / 2
+    readonly property real cy: wallMode ? wr.y + wr.height / 2 : height / 2
     readonly property real ax: lock ? lock.avatarCenter.x : cx
     readonly property real ay: lock ? lock.avatarCenter.y : cy
     // HUD visible once the logo has landed, gone when the gate starts moving
@@ -104,6 +108,7 @@ Item {
         // the logo: flies from the avatar slot (88 px) to the centre, then turns like a wheel
         Item {
             id: logo
+            visible: !fx.wallMode
             width: fx.big; height: fx.big
             x: fx.ax + (fx.cx - fx.ax) * fx.fly - width / 2
             y: fx.ay + (fx.cy - fx.ay) * fx.fly - height / 2
@@ -167,5 +172,39 @@ Item {
             GradientStop { position: 0; color: "transparent" }
             GradientStop { position: 0.5; color: Fz.hi }
             GradientStop { position: 1; color: "transparent" } }
+    }
+
+    // ---------- wallMode: logo hinh nen bay ra / thu vao o avatar, nam tren hai canh cua ----------
+    Item {
+        id: wallFlyer
+        visible: fx.wallMode && fx.active
+        readonly property real f: fx.fly
+        readonly property real px: fx.ax + (fx.cx - fx.ax) * f
+        readonly property real py: fx.ay + (fx.cy - fx.ay) * f
+        // nhip nhe khi "khoa" quay xong
+        readonly property real pulse: 1 + 0.035 * Math.sin(Math.PI * fx.turn) * Math.max(0, 1 - fx.open * 3)
+
+        // o avatar tron: mo dan khi logo lon len
+        Item {
+            readonly property real d: 88 + (fx.wr.height * 1.1 - 88) * wallFlyer.f
+            x: wallFlyer.px - d / 2; y: wallFlyer.py - d / 2
+            width: d; height: d
+            opacity: Math.max(0, 1 - wallFlyer.f * 1.8)
+            RectangularShadow { anchors.fill: badgeRim; radius: width / 2; blur: 15; color: Fz.glowA(0.4) }
+            Rectangle { id: badgeRim; anchors.fill: parent; anchors.margins: -3; radius: width / 2; color: Fz.acc }
+            RoundImage { anchors.fill: parent; radius: width / 2; source: fx.lock ? fx.lock.avatar : ""; sourceSize: Qt.size(512, 512); visible: ready }
+        }
+        // logo 3D trong suot: hien dan, lon dan toi dung khung tren hinh nen
+        Image {
+            readonly property real w0: 88 * 0.78
+            width: (w0 + (fx.wr.width - w0) * wallFlyer.f) * wallFlyer.pulse
+            height: width * (fx.wr.height / Math.max(1, fx.wr.width))
+            x: wallFlyer.px - width / 2; y: wallFlyer.py - height / 2
+            source: fx.wallMode && fx.lock.wallLogo ? "file://" + fx.lock.wallLogo.logo : ""
+            sourceSize.width: 1626
+            fillMode: Image.PreserveAspectFit
+            smooth: true; mipmap: true
+            opacity: Math.max(0, Math.min(1, (wallFlyer.f - 0.12) / 0.45))
+        }
     }
 }

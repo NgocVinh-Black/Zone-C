@@ -79,11 +79,32 @@ Rectangle {
     function login() {
         if (preview) return;
         error = "";
+        lockInfo = "";
         sddm.login(curLogin, pw.text, sessionIndex);
     }
+    // PAM messages of the last attempt: pam_faillock locks the account after a few wrong passwords and
+    // then rejects even the right one, so say so instead of "wrong password".
+    property string lockInfo: ""
+    readonly property bool capsOn: typeof keyboard !== "undefined" && keyboard.capsLock
     Connections {
         target: root.preview ? null : sddm
-        function onLoginFailed() { root.error = root.en ? "Wrong password, try again" : "Sai mật khẩu, thử lại"; pw.text = ""; shake.restart(); pw.forceActiveFocus(); }
+        function onInformationMessage(message) {
+            let m = String(message);
+            if (/locked/i.test(m)) root.lockInfo = root.lockInfo || "locked";
+            let n = m.match(/(\d+)\s*minute/i);
+            if (n) root.lockInfo = n[1];
+            else if (/locked/i.test(m) && root.lockInfo === "locked") { let s = m.match(/(\d+)\s*second/i); if (s) root.lockInfo = "<1"; }
+        }
+        function onLoginFailed() {
+            if (root.lockInfo !== "") {
+                let t = root.lockInfo === "locked" ? "" : root.lockInfo;
+                root.error = root.en ? "Locked" + (t ? " · try again in " + t + " min" : " · too many tries")
+                                     : "Đang tạm khóa" + (t ? " · thử lại sau " + t + " phút" : " · sai quá nhiều lần");
+            } else {
+                root.error = root.en ? "Wrong password, try again" : "Sai mật khẩu, thử lại";
+            }
+            pw.text = ""; shake.restart(); pw.forceActiveFocus();
+        }
         function onLoginSucceeded() { gateClose.stop(); gateOpen.start(); }
     }
     Component.onCompleted: {
@@ -128,6 +149,20 @@ Rectangle {
     // so both screens have the same sizes: the shell's monitor is uiHeight logical px tall
     // (current/theme.conf, written by scripts/sddm_sync.sh; 1125 = 1800 px at scale 1.6).
     readonly property real k: { let h = Number(pick("uiHeight", "0")); return h > 0 ? height / h : 1; }
+
+    // Wallpaper with the logo baked in (current/theme.conf logo*, synced from "<wall>.logo.json"):
+    // the background is the logo-free base, and the gate flies the 3D logo between the avatar slot and
+    // its place on the wallpaper, as the shell's lock screen does (FrostLockScreen.wallLogo / UnlockFx).
+    readonly property rect wallLogoRect: {
+        let iw = Number(pick("logoImgW", "0")), ih = Number(pick("logoImgH", "0")), lw = Number(pick("logoW", "0"));
+        if (pick("logo", "") === "" || !(iw > 0) || !(ih > 0) || !(lw > 0) || width <= 0) return Qt.rect(0, 0, 0, 0);
+        let s = Math.max(width / iw, height / ih);
+        let ox = (width - iw * s) / 2, oy = (height - ih * s) / 2;
+        let w = lw * iw * s;
+        let h = w * Number(pick("logoAspect", String(794 / 1626)));
+        return Qt.rect(ox + Number(pick("logoCx", "0.5")) * iw * s - w / 2, oy + Number(pick("logoCy", "0.5")) * ih * s - h / 2, w, h);
+    }
+    readonly property bool wallMode: wallLogoRect.width > 0
 
     // ---------- scene: everything the gate (below) cuts in two ----------
     Item {
@@ -268,11 +303,13 @@ Rectangle {
                         clip: true; focus: true
                         onAccepted: root.login()
                         Keys.onEscapePressed: text = ""
-                        T { anchors.verticalCenter: parent.verticalCenter; visible: pw.text === ""; text: root.error || (root.en ? "Enter password" : "Nhập mật khẩu"); px: 15; color: root.error ? root.red : Qt.rgba(125 / 255, 144 / 255, 154 / 255, 1) }
+                        T { anchors.verticalCenter: parent.verticalCenter; visible: pw.text === ""; width: pw.width; elide: Text.ElideRight; text: root.error || (root.en ? "Enter password" : "Nhập mật khẩu"); px: root.error.length > 26 ? 13.5 : 15; color: root.error ? root.red : Qt.rgba(125 / 255, 144 / 255, 154 / 255, 1) }
                     }
                     Row {
                         anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter
                         spacing: 6
+                        T { visible: root.capsOn; anchors.verticalCenter: parent.verticalCenter; text: "CAPS"; px: 10.5; weight: 700
+                            font.family: root.mono; font.letterSpacing: 1; color: root.red }
                         Ib { id: showPw; property bool on: false; ghost: true; glyph: "eye"; onClicked: on = !on }
                         Ib { width: 40; height: 40; radius: 20; primary: true; glyph: "arrow"; onClicked: root.login() }
                     }
@@ -306,9 +343,10 @@ Rectangle {
         id: gate
         anchors.fill: parent
         visible: root.gateActive
-        readonly property real big: Math.round(Math.min(width, height) * 0.36)
-        readonly property real cx: width / 2
-        readonly property real cy: height / 2
+        readonly property rect wr: root.wallLogoRect
+        readonly property real big: root.wallMode ? Math.round(wr.width + 20 * root.k) : Math.round(Math.min(width, height) * 0.36)
+        readonly property real cx: root.wallMode ? wr.x + wr.width / 2 : width / 2
+        readonly property real cy: root.wallMode ? wr.y + wr.height / 2 : height / 2
         readonly property real hud: Math.min(1, root.fly * 1.4) * Math.max(0, 1 - root.open * 4)
         readonly property real r0: big / 2
         readonly property real u: root.k             // HUD offsets follow the UI scale
@@ -384,6 +422,7 @@ Rectangle {
 
             // the logo: from the avatar slot (88 px at UI scale) to the centre, turning like a wheel
             Item {
+                visible: !root.wallMode
                 width: gate.big; height: gate.big
                 x: root.avatarCenter.x + (gate.cx - root.avatarCenter.x) * root.fly - width / 2
                 y: root.avatarCenter.y + (gate.cy - root.avatarCenter.y) * root.fly - height / 2
@@ -440,6 +479,40 @@ Rectangle {
                 GradientStop { position: 0; color: "transparent" }
                 GradientStop { position: 0.5; color: "#ffffff" }
                 GradientStop { position: 1; color: "transparent" } }
+        }
+
+        // ---------- wallMode: the 3D logo flies between the avatar slot and its place on the wallpaper ----------
+        Item {
+            id: wallFlyer
+            visible: root.wallMode && root.gateActive
+            readonly property real f: root.fly
+            readonly property real px: root.avatarCenter.x + (gate.cx - root.avatarCenter.x) * f
+            readonly property real py: root.avatarCenter.y + (gate.cy - root.avatarCenter.y) * f
+            // a soft beat when the lock finishes its turn
+            readonly property real pulse: 1 + 0.035 * Math.sin(Math.PI * root.turn) * Math.max(0, 1 - root.open * 3)
+            readonly property real a0: 88 * root.k
+            // round avatar slot: opens up as the logo grows
+            Item {
+                readonly property real d: wallFlyer.a0 + (gate.wr.height * 1.1 - wallFlyer.a0) * wallFlyer.f
+                x: wallFlyer.px - d / 2; y: wallFlyer.py - d / 2
+                width: d; height: d
+                opacity: Math.max(0, 1 - wallFlyer.f * 1.8)
+                Rectangle { anchors.fill: parent; anchors.margins: -3 * root.k; radius: width / 2; color: root.acc }
+                Image { id: flyAv; anchors.fill: parent; source: avatar.source; sourceSize: Qt.size(512, 512); fillMode: Image.PreserveAspectCrop; visible: false }
+                MultiEffect { anchors.fill: parent; source: flyAv; visible: flyAv.status === Image.Ready; maskEnabled: true; maskSource: flyMask }
+                Item { id: flyMask; anchors.fill: parent; layer.enabled: true; visible: false; Rectangle { anchors.fill: parent; radius: width / 2 } }
+            }
+            Image {
+                readonly property real w0: wallFlyer.a0 * 0.78
+                width: (w0 + (gate.wr.width - w0) * wallFlyer.f) * wallFlyer.pulse
+                height: width * (gate.wr.height / Math.max(1, gate.wr.width))
+                x: wallFlyer.px - width / 2; y: wallFlyer.py - height / 2
+                source: root.wallMode ? Qt.resolvedUrl("current/" + root.pick("logo", "")) : ""
+                sourceSize.width: 1626
+                fillMode: Image.PreserveAspectFit
+                smooth: true; mipmap: true
+                opacity: Math.max(0, Math.min(1, (wallFlyer.f - 0.12) / 0.45))
+            }
         }
     }
 

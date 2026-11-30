@@ -7,7 +7,8 @@
     "weatherUnit": "metric",
     "sfxVolume": 100,
     "screenshotCaptureOnRelease": false,
-    "quickactions": true
+    "quickactions": false,
+    "displayName": "Zone-C"
   },
   "syspanel": {
     "clipExpandProgress": 0,
@@ -205,5 +206,8 @@
     "visibleElements": 7,
     "hoverScale": 120,
     "cascadeScale": false
+  },
+  "wellbeing": {
+    "eyes": false
   }
 }
