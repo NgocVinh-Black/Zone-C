@@ -384,8 +384,18 @@ apply_profile() {
     wp_name=$(head -n 1 "$src/wallpaper.txt" 2>/dev/null)
     if [ -n "$wp_name" ] && [ -f "$wallpaper_dir/$wp_name" ]; then
         mkdir -p "$wp_cache"
-        printf '%s\n' "$wallpaper_dir/$wp_name" > "$wp_cache/current_eDP-1"
-        printf '%s\n' "$wp_name" > "$wp_cache/current_eDP-1_name"
+        # eDP-1 plus every connected output (DRM names match Hyprland's: card1-HDMI-A-1 -> HDMI-A-1)
+        local outs=("eDP-1") st out
+        for st in /sys/class/drm/card*-*/status; do
+            [ -f "$st" ] && [ "$(cat "$st" 2>/dev/null)" = "connected" ] || continue
+            out=$(basename "$(dirname "$st")"); out=${out#card*-}
+            [[ " ${outs[*]} " == *" $out "* ]] || outs+=("$out")
+        done
+        for out in "${outs[@]}"; do
+            printf '%s\n' "$wallpaper_dir/$wp_name" > "$wp_cache/current_$out"
+            printf '%s\n' "$wp_name" > "$wp_cache/current_${out}_name"
+        done
+        printf '%s\n' "$wp_name" > "$wp_cache/current_default_name"
     fi
 }
 
