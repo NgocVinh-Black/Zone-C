@@ -1,4 +1,4 @@
-### Zone-C V2 (Frost Dark)
+### Zone-C (Frost Dark)
 
 - style: new Frost Dark palette for the Zone Frost preset (deeper slate base, brighter secondary text, ice accent #d6e6ec)
 - feat: Zone Frost is the default preset; bar defaults to floating islands (logo, workspace pills, media | info, clock, weather | tray, kb/wifi/bt/vol/bat)
@@ -6,7 +6,7 @@
 - style: 14px corner radius by default
 - feat: new Ice Bolt logo (src/assets/logo/*.svg) and logo-frost.png
 - feat: install.sh can install any branch with ZONE_C_BRANCH
-- docs: README for V2 and a new banner
+- docs: README and a new banner
 
 ### 2.1.9
 

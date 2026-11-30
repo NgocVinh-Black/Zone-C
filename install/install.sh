@@ -20,7 +20,7 @@ fi
 
 if [[ -z "$PROJECT_ROOT" || ! -f "$PROJECT_ROOT/install/modules/deps.sh" || ! -d "$PROJECT_ROOT/src" ]]; then
     command -v git &>/dev/null || sudo pacman -Sy --noconfirm --needed git
-    # ZONE_C_BRANCH=Zone-c-V2 de cai mot nhanh khac main
+    # ZONE_C_BRANCH=<nhanh> de cai mot nhanh khac main
     BRANCH="$(printf '%s' "${ZONE_C_BRANCH:-}" | tr -d '\r\n\t ' | sed 's/[^a-zA-Z0-9._\/-]//g')"
     if [ ! -d "$CACHE_BASE/.git" ]; then
         rm -rf "$CACHE_BASE"

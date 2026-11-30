@@ -1,17 +1,16 @@
-# Zone-C V2 · Frost Dark
+# Zone-C · Frost Dark
 
-![Zone-C V2](docs/assets/banner-v2.png)
+![Zone-C](docs/assets/banner.png)
 
 Desktop shell cho Hyprland, viết bằng Quickshell, của **NgocVinh-Black**.
 
-**V2 (Frost)** là bản làm lại toàn bộ giao diện theo phong cách **Frost**: kính mờ, xanh băng, bo tròn, có cả nền tối và nền sáng.
-Phím tắt và cách dùng quen thuộc của bản cũ được giữ nguyên; V2 đổi giao diện và thêm ứng dụng riêng.
+Giao diện theo phong cách **Frost**: kính mờ, xanh băng, bo tròn, có cả nền tối và nền sáng, kèm các ứng dụng riêng.
 
-## Có gì mới trong V2
+## Tính năng
 
 - **Giao diện Frost** cho mọi thành phần: bar, launcher, thông báo, lịch, nhạc, mạng, âm lượng, màn hình khóa, OSD, menu nguồn.
 - **Nền tối / sáng** và **6 màu nhấn** (Băng giá, Bầu trời, Bạc hà, Cát, Oải hương, Hồng phấn), đổi tức thì.
-  Vẫn chọn được các bộ màu có sẵn (Zone Frost, Zone Thunder, Zone Crystal, Nord, Tokyo Storm, Mocha, Rose Pine, Gruvbox…)
+  Vẫn chọn được các bộ màu có sẵn (Zone ZC, Zone Frost, Zone Thunder, Zone Crystal, Nord, Tokyo Storm, Mocha, Rose Pine, Gruvbox…)
   hoặc lấy màu từ hình nền (Matugen).
 - **Tiếng Việt / tiếng Anh**: toàn bộ giao diện shell đổi ngôn ngữ trong Cài đặt → Ngôn ngữ.
 - **Ứng dụng Cài đặt** mới với 27 trang: Wi-Fi, Bluetooth, màn hình, âm thanh, pin & nguồn, chuột & touchpad, bàn phím,
@@ -33,9 +32,9 @@ Phím tắt và cách dùng quen thuộc của bản cũ được giữ nguyên;
 - **Trợ năng**: tương phản cao, cỡ chữ, phóng to màn hình (`Super + Alt + =` / `Super + Alt + −`).
 - **Terminal foot** đổi sang bảng màu Frost.
 - **Màn chào** lần đầu chạy để chọn ngôn ngữ, theme, chế độ tối / sáng và kiểu bar.
-- Bỏ **Dock** và trang **Guide** cũ; `Super + H` giờ mở Cài đặt.
+- `Super + H` mở Cài đặt.
 
-Vẫn giữ từ bản trước: gõ tiếng Việt bằng fcitx5 + Unikey, clipboard, lịch & thời tiết, trình phát nhạc có cava,
+Ngoài ra: gõ tiếng Việt bằng fcitx5 + Unikey, clipboard, lịch & thời tiết, trình phát nhạc có cava,
 hình nền video, polkit, hộp xác nhận khi đóng cửa sổ, banner Zone-C + fastfetch khi mở terminal, gợi ý lệnh bằng ble.sh.
 
 ## Phím tắt chính

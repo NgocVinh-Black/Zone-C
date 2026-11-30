@@ -210,7 +210,7 @@ PanelWindow {
                             font.pointSize: 19 * 0.75
                             selectionColor: Fz.accA(0.35)
                             clip: true
-                            // "Unikey turns off while typing" (footer of the artboard), done like V1's launcher:
+                            // "Unikey turns off while typing" (footer of the artboard), done like the old launcher:
                             // a sensitive field gets plain keys from fcitx5, so Unikey never composes here and
                             // the VI/EN state is never touched (toggling it raced with the launcher closing)
                             inputMethodHints: win.imGuard ? (Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase) : Qt.ImhNone

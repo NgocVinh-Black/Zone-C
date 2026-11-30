@@ -194,7 +194,7 @@ FocusScope {
             Item {
                 x: 20; width: parent.width - 20 - 7 - 36 - 6 - 40 - 6; height: parent.height
                 // The real input stays in Normal echo mode: in Password mode fcitx5/Unikey still composes
-                // (and shows the composition in clear), so the dots are drawn here instead (as V1 did).
+                // (and shows the composition in clear), so the dots are drawn here instead (as the old lock screen did).
                 TextInput {
                     id: field
                     anchors.fill: parent
