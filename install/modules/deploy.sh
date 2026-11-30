@@ -338,15 +338,23 @@ deploy_float_cat() {
         chmod +x "$BIN_DIR/float-cat"
     fi
 
-    # Claude Code status line (context, 5-hour and weekly usage); set only when none is configured
+    # Claude Code status line (context, 5-hour and weekly usage). Installed even before Claude Code has
+    # been run once (settings.json is created), and set when none is configured or the configured
+    # command no longer exists; a working status line of the user's own is kept.
     local claude_cfg="$HOME/.claude/settings.json"
-    if [ -f "$REPO_ROOT/config/local-bin/claude-statusline" ] && [ -f "$claude_cfg" ] \
-        && ! jq -e '.statusLine' "$claude_cfg" >/dev/null 2>&1; then
+    if [ -f "$REPO_ROOT/config/local-bin/claude-statusline" ]; then
         cp "$REPO_ROOT/config/local-bin/claude-statusline" "$BIN_DIR/claude-statusline"
         chmod +x "$BIN_DIR/claude-statusline"
-        local tmp
-        tmp=$(jq --arg c "$BIN_DIR/claude-statusline" '. + {statusLine: {type: "command", command: $c, padding: 0}}' "$claude_cfg") \
-            && echo "$tmp" > "$claude_cfg"
+        mkdir -p "$HOME/.claude"
+        [ -s "$claude_cfg" ] || echo '{}' > "$claude_cfg"
+        local cur_cmd
+        cur_cmd=$(jq -r '.statusLine.command // empty' "$claude_cfg" 2>/dev/null)
+        cur_cmd="${cur_cmd/#\~/$HOME}"
+        if [ -z "$cur_cmd" ] || [ ! -x "${cur_cmd%% *}" ]; then
+            local tmp
+            tmp=$(jq --arg c "$BIN_DIR/claude-statusline" '. + {statusLine: {type: "command", command: $c, padding: 0}}' "$claude_cfg") \
+                && echo "$tmp" > "$claude_cfg"
+        fi
     fi
 }
 
