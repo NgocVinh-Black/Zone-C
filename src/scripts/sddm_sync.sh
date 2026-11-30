@@ -65,6 +65,21 @@ def publish(src, name):
     return name
 
 VIDEO = (".mp4", ".mkv", ".webm", ".mov")
+
+# Hinh nen co logo ghep san ("<ten>.logo.json" canh anh, nhu man khoa FrostLockScreen.wallLogo):
+# greeter dung anh "base" (khong logo) va tu bay logo 3D ra dung cho cu, giong man khoa.
+LOGO_KEYS = ("logoImgW", "logoImgH", "logoCx", "logoCy", "logoW", "logoAspect", "logo")
+wall_logo = None
+if wall and os.path.isfile(wall) and os.path.splitext(wall)[1].lower() not in VIDEO:
+    try:
+        L = json.load(open(os.path.splitext(wall)[0] + ".logo.json"))
+        if os.path.isfile(L.get("base", "")) and os.path.isfile(L.get("logo", "")) and L.get("imageWidth") and L.get("w"):
+            wall_logo = L
+    except Exception:
+        wall_logo = None
+if wall_logo:
+    wall = wall_logo["base"]
+
 if wall and os.path.isfile(wall):
     ext = os.path.splitext(wall)[1].lower()
     for f in os.listdir(cur):  # don file cu khac duoi
@@ -86,6 +101,23 @@ if wall and os.path.isfile(wall):
         conf["video"] = ""
 else:
     for k in ("background", "video"):
+        if k in old:
+            conf[k] = old[k]
+
+if wall_logo:
+    conf["logo"] = publish(wall_logo["logo"], "logo.png")
+    conf["logoImgW"] = str(wall_logo["imageWidth"])
+    conf["logoImgH"] = str(wall_logo["imageHeight"])
+    conf["logoCx"] = str(wall_logo.get("cx", 0.5))
+    conf["logoCy"] = str(wall_logo.get("cy", 0.5))
+    conf["logoW"] = str(wall_logo["w"])
+    conf["logoAspect"] = str(wall_logo.get("logoAspect", 794 / 1626))
+elif wall:
+    # hinh nen moi khong co logo ghep -> bo logo cu
+    if os.path.exists(os.path.join(cur, "logo.png")):
+        os.remove(os.path.join(cur, "logo.png"))
+else:
+    for k in LOGO_KEYS:
         if k in old:
             conf[k] = old[k]
 

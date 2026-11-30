@@ -10,11 +10,13 @@ SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/zone-c/settings.json"
 OUT="${XDG_STATE_HOME:-$HOME/.local/state}/zone-c/term_theme.sh"
 [ -f "$SETTINGS" ] || exit 0
 mkdir -p "$(dirname "$OUT")"
+ASSETS="$(cd "$(dirname "$0")/../assets" 2>/dev/null && pwd)"
 
-exec python3 - "$SETTINGS" "$OUT" <<'PY'
+exec python3 - "$SETTINGS" "$OUT" "$ASSETS" <<'PY'
 import json, os, sys
 
 settings_path, out = sys.argv[1], sys.argv[2]
+assets = sys.argv[3] if len(sys.argv) > 3 else ""
 try:
     theme = json.load(open(settings_path)).get("theme", {}) or {}
 except Exception:
@@ -128,10 +130,16 @@ blocks = (["#1c2428", "#34424a", "#53646d", "#9fd3e0", "#d6e6ec", "#a6dcbc", "#e
           [hx("crust", "#1c2428"), hx("surface0", "#34424a"), hx("surface2", "#53646d"), glow, blue, green, yellow, red])
 swatch = "".join("\u001b[48;2;%d;%d;%dm   " % rgb(h) for h in blocks) + "\u001b[0m"
 ui = "Zone-C \u00b7 " + (preset or "Zone Frost").replace("Zone ", "") + (" Light" if mode == "light" else " Dark")
+# Zone Frost dark: logo ZC (anh sixel, foot ho tro); con lai giu logo Arch chu
+ff_img = os.path.join(assets, "fastfetch-frost.png") if assets else ""
+if frost_dark and os.path.isfile(ff_img):
+    logo = {"type": "sixel", "source": ff_img, "width": 30, "padding": {"top": 1, "left": 2, "right": 3}}
+else:
+    logo = {"type": "builtin", "source": "arch_small", "color": {"1": glow, "2": glow},
+            "padding": {"top": 1, "left": 2, "right": 4}}
 ff = {
     "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
-    "logo": {"type": "builtin", "source": "arch_small", "color": {"1": glow, "2": glow},
-             "padding": {"top": 1, "left": 2, "right": 4}},
+    "logo": logo,
     "display": {"separator": "  ", "color": {"keys": glow, "title": glow, "output": ff_text, "separator": dim},
                 "key": {"width": 11}, "bar": {"char": {"elapsed": "#", "total": "-"}}},
     "modules": [

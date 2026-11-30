@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import "../"
 import "Icons.js" as Icons
 
 // Stroke icon drawn from the design's inline SVG symbols (frost/Icons.js), like `.ic` in zone.css:
@@ -11,11 +12,26 @@ Item {
     property color color: Fz.tx
     property real strokeWidth: 1.75
 
-    readonly property var icon: Icons.get(name)
+    // Logo ZC (thanh bar, Settings, About, khoa may...): dung anh assets/logo-mark.png thay vi icon vector.
+    // "l-zc" la icon du phong cho app trong Overview nen giu dang vector.
+    readonly property bool isLogo: name !== "l-zc" && (name === "zc" || name.endsWith("-zc"))
+    readonly property var icon: isLogo ? null : Icons.get(name)
     readonly property real _vb: icon ? icon.vb[2] : 24
 
-    implicitWidth: size
+    implicitWidth: isLogo ? size * 1.7 : size
     implicitHeight: size
+
+    Image {
+        visible: root.isLogo
+        anchors.centerIn: parent
+        width: root.size * 1.7
+        height: root.size
+        source: root.isLogo && Caching.zoneCDir ? "file://" + Caching.zoneCDir + "/assets/logo-mark.png" : ""
+        sourceSize.width: 512
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        mipmap: true
+    }
 
     Item {
         width: root._vb
