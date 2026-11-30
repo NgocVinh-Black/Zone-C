@@ -123,10 +123,28 @@ install_wallpapers() {
         fi
     fi
 
-    if [ "$sync_success" != true ]; then
+    # the pack is ~150 images: a dropped connection used to leave the library empty without a word,
+    # so retry the clone, fall back to the GitHub tarball, and say what happened
+    local attempt
+    for attempt in 1 2 3; do
+        [ "$sync_success" = true ] && break
         rm -rf "$clone_dir"
-        echo -e "\n\e[36m[ INFO ]\e[0m Cloning wallpapers repository..."
-        git clone --depth 1 "$wallpaper_repo" "$clone_dir" 2>/dev/null || true
+        echo -e "\n\e[36m[ INFO ]\e[0m Cloning wallpapers repository (attempt $attempt/3)..."
+        if git clone --depth 1 "$wallpaper_repo" "$clone_dir"; then
+            sync_success=true
+        else
+            sleep 2
+        fi
+    done
+    if [ "$sync_success" != true ] && command -v curl >/dev/null 2>&1; then
+        echo -e "\e[36m[ INFO ]\e[0m Downloading the wallpaper pack as an archive..."
+        rm -rf "$clone_dir"
+        mkdir -p "$clone_dir"
+        if curl -fL --retry 3 --connect-timeout 20 \
+                "https://codeload.github.com/ilyamiro/shell-wallpapers/tar.gz/HEAD" \
+                | tar -xz -C "$clone_dir" --strip-components=1; then
+            sync_success=true
+        fi
     fi
 
     local src_dir="$clone_dir"
@@ -134,7 +152,9 @@ install_wallpapers() {
         src_dir="$clone_dir/images"
     fi
 
-    if [ ! -d "$src_dir" ]; then
+    if [ "$sync_success" != true ] || [ ! -d "$src_dir" ]; then
+        echo -e "\e[33m[ WARN ]\e[0m Could not download the wallpaper pack. Only the built-in Zone-C wallpapers were installed."
+        echo -e "\e[33m[ WARN ]\e[0m Run the installer again when online (it keeps your settings) to get the full library."
         return 0
     fi
 
@@ -177,6 +197,9 @@ install_wallpapers() {
             fi
         fi
     fi
+    local n_img
+    n_img=$(find "$wallpaper_dir" -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.gif" -o -iname "*.webp" -o -iname "*.mp4" \) 2>/dev/null | wc -l)
+    echo -e "\e[32m[ OK ]\e[0m Wallpaper library: $n_img files in $wallpaper_dir"
 }
 
 setup_sddm() {
