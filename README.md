@@ -1,10 +1,23 @@
 # Zone-C · Frost Dark
 
-![Zone-C](docs/assets/banner.png)
+![Zone-C](docs/assets/banner.jpg)
 
 Desktop shell cho Hyprland, viết bằng Quickshell, của **NgocVinh-Black**.
 
 Giao diện theo phong cách **Frost**: kính mờ, xanh băng, bo tròn, có cả nền tối và nền sáng, kèm các ứng dụng riêng.
+
+## Ảnh chụp
+
+| | |
+|---|---|
+| ![Desktop](docs/assets/screenshots/desktop.jpg) | ![Launcher](docs/assets/screenshots/launcher.jpg) |
+| Desktop · widget đồng hồ, thời tiết, tài nguyên | Launcher (`Super + D`) |
+| ![Lịch](docs/assets/screenshots/calendar.jpg) | ![Nhạc](docs/assets/screenshots/music.jpg) |
+| Lịch & thời tiết (`Super + S`) | Trình phát nhạc (`Super + M`) |
+| ![Hệ thống](docs/assets/screenshots/system.jpg) | ![Hình nền](docs/assets/screenshots/wallpaper.jpg) |
+| Bảng điều khiển nhanh & thông báo (`Super + B`) | Chọn hình nền (`Super + Shift + W`) |
+
+Video demo: [docs/assets/demo.mp4](docs/assets/demo.mp4)
 
 ## Tính năng
 
