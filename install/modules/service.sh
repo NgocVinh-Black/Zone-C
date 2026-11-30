@@ -108,4 +108,6 @@ setup_services() {
     fi
     enable_system_service "NetworkManager" "$init_sys"
     enable_system_service "power-profiles-daemon" "$init_sys"
+    # Bluetooth panel and quick toggle in the shell need bluetoothd running
+    enable_system_service "bluetooth" "$init_sys"
 }

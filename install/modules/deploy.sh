@@ -746,6 +746,15 @@ PYBASHRC
         sudo ln -sf "$TARGET_BASE/bin/zone-cd" /usr/local/bin/zone-cd 2>/dev/null || true
     fi
 
+    # UI fonts of the shell (Google Sans for the settings' fontFamily, Geist for Frost): installed for the
+    # user even when the SDDM themes (which also carry them) are skipped
+    local font_dir="$HOME/.local/share/fonts/zone-c" ff
+    mkdir -p "$font_dir"
+    for ff in "$REPO_ROOT"/config/sddm/themes/*/font/*.ttf; do
+        [ -f "$ff" ] && cp -f "$ff" "$font_dir/"
+    done
+    fc-cache -f "$font_dir" >/dev/null 2>&1 || true
+
     # wallpapers with a baked-in logo: point their .logo.json at the installed assets (full or partial deploy)
     sed -i "s|@ZONEC@|$TARGET_BASE/src|g" "$TARGET_BASE/src/assets/wallpapers/"*.logo.json 2>/dev/null || true
 }
