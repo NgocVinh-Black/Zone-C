@@ -18,7 +18,7 @@ Column {
     property var presets: []
     property bool naming: false
     property bool showAll: false
-    readonly property var featured: ["Zone Frost", "Zone Thunder", "Zone Crystal", "Nord", "Tokyo Storm", "Mocha", "Rose Pine", "Gruvbox", "Everforest", "Kanagawa", "Dracula", "Obsidian"]
+    readonly property var featured: ["Zone ZC", "Zone Frost", "Zone Thunder", "Zone Crystal", "Nord", "Tokyo Storm", "Mocha", "Rose Pine", "Gruvbox", "Everforest", "Kanagawa", "Dracula", "Obsidian"]
 
     Process {
         running: true
@@ -66,7 +66,7 @@ Column {
     Grp {
         width: parent.width
         SRow {
-            title: Fz.tr("Chế độ"); sub: Fz.tr("Zone Frost có bảng màu tối và sáng")
+            title: Fz.tr("Chế độ"); sub: Fz.tr("Zone Frost / Zone ZC có bảng màu tối và sáng")
             FSeg { options: [Fz.tr("Tối"), Fz.tr("Sáng")]; current: ZoneStyle.isLight ? 1 : 0; onPicked: (i) => ZoneStyle.setMode(i === 1 ? "light" : "dark") }
         }
         SRow {

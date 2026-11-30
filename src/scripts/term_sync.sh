@@ -23,6 +23,7 @@ except Exception:
     sys.exit(0)
 c = theme.get("colors", {}) or {}
 preset = theme.get("activePreset", "")
+FROST = ("Zone Frost", "Zone ZC")
 mode = theme.get("mode", "dark")
 
 def hx(k, d):
@@ -41,7 +42,7 @@ def mix(a, b, t):
 ELECTRIC = ["#cdf5ff", "#8ce1ff", "#50c3ff", "#1ea0ff", "#0f73ff", "#0a4bd7"]
 if preset in ("Zone Thunder", "Zone Crystal"):
     banner = ELECTRIC
-elif preset == "Zone Frost":
+elif preset in FROST:
     banner = (["#5d8597", "#4f788b", "#42697c", "#365c6f", "#2c4f61", "#223f4e"] if mode == "light"
               else ["#f4fbfe", "#d6e6ec", "#b3d1dd", "#8fb6c6", "#6f97a8", "#557a8b"])
 else:
@@ -56,13 +57,13 @@ text, sub1, ov0, ov1 = hx("text", "#e6efff"), hx("subtext1", "#b7c9ee"), hx("ove
 # Banner + dau nhac lenh (Frost: glow cho logo va thu muc, xanh la cho dau ❯, nhan theme mo)
 if preset in ("Zone Thunder", "Zone Crystal"):
     glow = "#50c3ff"
-elif preset == "Zone Frost":
+elif preset in FROST:
     glow = "#2f5d72" if mode == "light" else "#9fd3e0"
 else:
     glow = hx("blue", "#9fd3e0")
 dim = "#4a5d67" if mode == "light" else hx("overlay0", "#7d909a")
 prompt_green = green
-if preset == "Zone Frost" and mode != "light":
+if preset in FROST and mode != "light":
     dim, prompt_green = "#7d909a", "#a6dcbc"   # --dim / --green of zone.css
 label = (preset or "frost").lower().replace("zone ", "")
 
@@ -124,7 +125,7 @@ write(out, content)
 
 # ---------- fastfetch: the terminal of the "Cua so · tiling" artboard (Workspace.dc.html) ----------
 # Arch logo and keys in glow, values in text, a dim rule under the title, the palette as colour blocks.
-frost_dark = preset == "Zone Frost" and mode != "light"
+frost_dark = preset in FROST and mode != "light"
 ff_text = "#edf3f6" if frost_dark else text
 blocks = (["#1c2428", "#34424a", "#53646d", "#9fd3e0", "#d6e6ec", "#a6dcbc", "#ecdcaa", "#ff7b7b"] if frost_dark else
           [hx("crust", "#1c2428"), hx("surface0", "#34424a"), hx("surface2", "#53646d"), glow, blue, green, yellow, red])

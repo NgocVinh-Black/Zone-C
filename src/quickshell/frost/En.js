@@ -854,6 +854,8 @@ var map = {
 "Trời quang": "Clear",
 "Trợ năng": "Accessibility",
 "Tuyết · panel kính mờ": "Snow · frosted glass panels",
+"Logo ZC 3D · kính mờ": "ZC 3D logo · frosted glass",
+"Zone Frost / Zone ZC có bảng màu tối và sáng": "Zone Frost / Zone ZC have dark and light palettes",
 "Tuân thủ bộ chặn từ ứng dụng": "Respect app inhibitors",
 "Tuần bắt đầu vào": "Week starts on",
 "Tài khoản khách": "Guest account",

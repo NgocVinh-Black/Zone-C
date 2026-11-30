@@ -714,4 +714,7 @@ PYBASHRC
         ln -sf "$TARGET_BASE/bin/zone-cd" "$BIN_DIR/zone-cd"
         sudo ln -sf "$TARGET_BASE/bin/zone-cd" /usr/local/bin/zone-cd 2>/dev/null || true
     fi
+
+    # wallpapers with a baked-in logo: point their .logo.json at the installed assets (full or partial deploy)
+    sed -i "s|@ZONEC@|$TARGET_BASE/src|g" "$TARGET_BASE/src/assets/wallpapers/"*.logo.json 2>/dev/null || true
 }

@@ -106,10 +106,10 @@ PanelWindow {
                 Row {
                     width: parent.width; spacing: 14
                     Repeater {
-                        model: [["Zone Thunder", Fz.tr("Video sấm sét · viền điện chạy"), "#0A1633", "#3D9BFF", 0.25], ["Zone Crystal", Fz.tr("Ảnh tĩnh · pha lê xanh"), "#0B1C36", "#38B6FF", 0.35], ["Zone Frost", Fz.tr("Tuyết · panel kính mờ"), "", "", 0.85]]
+                        model: [["Zone Thunder", Fz.tr("Video sấm sét · viền điện chạy"), "#0A1633", "#3D9BFF", 0.25], ["Zone Crystal", Fz.tr("Ảnh tĩnh · pha lê xanh"), "#0B1C36", "#38B6FF", 0.35], ["Zone Frost", Fz.tr("Tuyết · panel kính mờ"), "", "", 0.85], ["Zone ZC", Fz.tr("Logo ZC 3D · kính mờ"), "", "", 0.85]]
                         delegate: Opt {
                             required property var modelData
-                            width: (col.width - 28) / 3
+                            width: (col.width - 42) / 4
                             on: win.theme === modelData[0]
                             title: modelData[0]; desc: modelData[1]
                             onClicked: win.applyTheme(modelData[0])
