@@ -12,8 +12,9 @@ Column {
     property var app
     width: parent ? parent.width : 0
 
-    property var eth: []          // { dev, state, conn }
-    property var vpns: []         // { name, type, active, ip }
+    // Ethernet + VPN: nguon chung singletons/system/NetState.qml
+    readonly property var eth: NetState.eth
+    readonly property var vpns: NetState.vpns
     property var st: ({})         // conn, dns, auto, dot, resolved, proxy
     property bool adding: false
     property bool dnsEdit: false
@@ -22,9 +23,7 @@ Column {
         id: probe
         running: true
         command: ["bash", "-c",
-            "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device | awk -F: '$2==\"ethernet\"{print \"E\\t\"$1\"\\t\"$3\"\\t\"$4}';"
-            + "nmcli -t -f NAME,TYPE,ACTIVE connection show | awk -F: '$2==\"wireguard\"||$2==\"vpn\"{print \"V\\t\"$1\"\\t\"$2\"\\t\"$3}';"
-            + "c=$(nmcli -t -f NAME,DEVICE connection show --active | awk -F: '$2!=\"lo\" && $2!=\"\"{print $1; exit}'); echo \"S\\tconn\\t$c\";"
+            "c=$(nmcli -t -f NAME,DEVICE connection show --active | awk -F: '$2!=\"lo\" && $2!=\"\"{print $1; exit}'); echo \"S\\tconn\\t$c\";"
             + "[ -n \"$c\" ] && { echo \"S\\tdns\\t$(nmcli -t -g ipv4.dns connection show \"$c\")\"; echo \"S\\tauto\\t$(nmcli -t -g ipv4.ignore-auto-dns connection show \"$c\")\"; echo \"S\\tdot\\t$(nmcli -t -g connection.dns-over-tls connection show \"$c\")\";"
             + " echo \"S\\tcurdns\\t$(nmcli -t -g IP4.DNS connection show \"$c\" | tr '\\n' ' ')\"; };"
             + "echo \"S\\tresolved\\t$(systemctl is-active systemd-resolved 2>/dev/null)\";"
@@ -38,11 +37,11 @@ Column {
                     else if (c[0] === "V") v.push({ name: c[1], type: c[2], active: c[3] === "yes" });
                     else if (c[0] === "S") s[c[1]] = c[2] || "";
                 });
-                page.eth = e; page.vpns = v; page.st = s;
+                page.st = s;
             }
         }
     }
-    Process { id: run; onExited: probe.running = true }
+    Process { id: run; onExited: { probe.running = true; NetState.refresh(); } }
     function nm(args) { run.command = ["nmcli"].concat(args); run.running = true; }
 
     H3 { first: true; text: Fz.tr("Có dây") }
@@ -53,12 +52,12 @@ Column {
             delegate: SRow {
                 required property var modelData
                 readonly property bool up: modelData.state === "connected"
-                icon: "s-eth"; title: "Ethernet (" + modelData.dev + ")"
+                icon: "x-eth"; title: "Ethernet (" + modelData.dev + ")"
                 sub: up ? Fz.tr("Đã kết nối · ") + modelData.conn : modelData.state === "unavailable" ? Fz.tr("Chưa cắm cáp") : Fz.tr("Ngắt")
                 FChip { kind: up ? "ok" : ""; text: up ? Fz.tr("Đã kết nối") : Fz.tr("Ngắt"); anchors.verticalCenter: parent.verticalCenter }
             }
         }
-        SRow { visible: page.eth.length === 0; icon: "s-eth"; title: Fz.tr("Không có cổng Ethernet") }
+        SRow { visible: page.eth.length === 0; icon: "x-eth"; title: Fz.tr("Không có cổng Ethernet") }
     }
 
     H3 { text: "VPN" }
@@ -68,8 +67,8 @@ Column {
             model: page.vpns
             delegate: SRow {
                 required property var modelData
-                icon: "s-lock"; title: modelData.name; sub: (modelData.type === "wireguard" ? "WireGuard" : "VPN") + (modelData.active ? Fz.tr(" · đang bật") : "")
-                FToggle { on: modelData.active; onToggled: (v) => page.nm(["connection", v ? "up" : "down", modelData.name]) }
+                icon: "x-vpn"; title: modelData.name; sub: (modelData.type === "wireguard" ? "WireGuard" : "VPN") + (modelData.active ? Fz.tr(" · đang bật") : "")
+                FToggle { on: modelData.active; onToggled: (v) => NetState.setVpn(modelData.name, v) }
             }
         }
         Column {

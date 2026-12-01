@@ -47,12 +47,12 @@ Item {
     readonly property var tiles: [
         { k: "night", l: Fz.tr("Đèn ngủ"), i: "q-moon", on: nightOn, f: () => BlueLight.setEnabled("", !nightOn) },
         { k: "caffeine", l: "Caffeine", i: "q-coffee", on: caffeine, f: () => setCfg("idle", "manualInhibit", !caffeine) },
-        { k: "wifi", l: "Wi-Fi", i: "q-wifi", on: Networking.wifiEnabled, f: () => Networking.wifiEnabled = !Networking.wifiEnabled },
-        { k: "bt", l: "Bluetooth", i: "q-bt", on: bt ? bt.enabled : false, f: () => { if (bt) bt.enabled = !bt.enabled; } },
+        { k: "wifi", l: "Wi-Fi", i: Networking.wifiEnabled ? "q-wifi" : "x-wifioff", on: Networking.wifiEnabled, f: () => Networking.wifiEnabled = !Networking.wifiEnabled },
+        { k: "bt", l: "Bluetooth", i: (bt && bt.enabled) ? "q-bt" : "x-btoff", on: bt ? bt.enabled : false, f: () => { if (bt) bt.enabled = !bt.enabled; } },
         { k: "plane", l: Fz.tr("Máy bay"), i: "q-plane", on: airplane, f: () => { let on = !airplane; Networking.wifiEnabled = !on; if (bt) bt.enabled = !on; } },
         { k: "dnd", l: Fz.tr("Im lặng"), i: "q-dnd", on: dnd, f: () => setCfg("notifications", "dnd", !dnd) },
         { k: "rec", l: Fz.tr("Quay MH"), i: "q-rec", on: Rec.active, f: () => { closePanel(); Quickshell.execDetached(["bash", Caching.zoneCDir + "/scripts/screenshot.sh", "--record"]); } },
-        { k: "mic", l: Fz.tr("Micro"), i: "q-mic", on: micOn, f: () => { if (Audio.defaultSource) Audio.toggleMute(Audio.defaultSource); } },
+        { k: "mic", l: Fz.tr("Micro"), i: micOn ? "q-mic" : "t-micoff", on: micOn, f: () => { if (Audio.defaultSource) Audio.toggleMute(Audio.defaultSource); } },
         { k: "shot", l: Fz.tr("Chụp MH"), i: "q-shot", on: false, f: () => { closePanel(); Quickshell.execDetached(["bash", Caching.zoneCDir + "/scripts/screenshot.sh"]); } },
         { k: "qa", l: "Quick act.", i: "q-eye", on: quickActions, f: () => setCfg("general", "quickactions", !quickActions) }
     ]

@@ -5,6 +5,10 @@ var icons = {"Alerts:a-bat":{"parts":[{"d":"M4.5 7.0h12.0a2.5 2.5 0 0 1 2.5 2.5v
 
 // Weather icons the design never drew (lucide): storm, snow, fog, partly cloudy, drizzle.
 var extra = {
+    // Cong mang LAN (RJ45) cho Ethernet, thay icon phich cam s-eth
+    "x-eth": {"parts":[{"d":"m15 20 3-3h2a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2l3 3z","fill":false,"stroke":true,"sw":null},{"d":"M6 8v1M10 8v1M14 8v1M18 8v1","fill":false,"stroke":true,"sw":null}],"vb":[0,0,24,24]},
+    // VPN: khien bao ve co o khoa ben trong
+    "x-vpn": {"parts":[{"d":"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z","fill":false,"stroke":true,"sw":null},{"d":"M9.5 12h5v4h-5zM10.5 12v-1.5a1.5 1.5 0 0 1 3 0V12","fill":false,"stroke":true,"sw":null}],"vb":[0,0,24,24]},
     "e-undo": {"parts":[{"d":"M9 14 4 9l5-5","fill":false,"stroke":true,"sw":null},{"d":"M4 9h10.5a5.5 5.5 0 0 1 0 11H11","fill":false,"stroke":true,"sw":null}],"vb":[0,0,24,24]},
     "e-redo": {"parts":[{"d":"m15 14 5-5-5-5","fill":false,"stroke":true,"sw":null},{"d":"M20 9H9.5a5.5 5.5 0 0 0 0 11H13","fill":false,"stroke":true,"sw":null}],"vb":[0,0,24,24]},
     "w-storm": {"parts":[{"d":"M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973","fill":false,"stroke":true,"sw":null},{"d":"m13 12-3 5h4l-3 5","fill":false,"stroke":true,"sw":null}],"vb":[0,0,24,24]},

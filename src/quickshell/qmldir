@@ -7,6 +7,7 @@ Clipboard 1.0 clipboard/FrostClipboard.qml
 Launcher 1.0 launcher/FrostLauncher.qml
 ScreenshotOverlay 1.0 screenshot/ScreenshotOverlay.qml
 WallpaperEngine 1.0 wallpaper/WallpaperEngine.qml
+WallEyes 1.0 wallpaper/WallEyes.qml
 Idle 1.0 idle/Idle.qml
 Lock 1.0 lock/Lock.qml
 FrostLockScreen 1.0 lock/FrostLockScreen.qml
@@ -51,6 +52,7 @@ singleton PolkitService 1.0 polkit/PolkitService.qml
 singleton NotificationManager 1.0 notifications/NotificationManager.qml
 singleton BtAgent 1.0 network/BtAgent.qml
 
+singleton NetState 1.0 singletons/system/NetState.qml
 singleton Audio 1.0 singletons/audio/Audio.qml
 singleton Cava 1.0 singletons/audio/Cava.qml
 singleton MprisController 1.0 singletons/audio/MprisController.qml

@@ -20,6 +20,16 @@ PanelWindow {
 
     property int scope: 0                 // 0 apps, 1 files, 2 actions
     property int sel: 0
+    // Vi tri chuot lan cuoi (toa do man hinh). Chi doi muc dang chon khi chuot THUC SU di chuyen,
+    // khong doi khi danh sach thay doi ngay duoi con chuot dang dung yen (vd: luc go chu).
+    property real ptrX: -1
+    property real ptrY: -1
+    function hoverAt(i, gx, gy) {
+        if (ptrX < 0) { ptrX = gx; ptrY = gy; return; }
+        if (Math.abs(gx - ptrX) < 1 && Math.abs(gy - ptrY) < 1) return;
+        ptrX = gx; ptrY = gy;
+        sel = i;
+    }
     property string query: ""
     readonly property bool cmdMode: query.charAt(0) === ">"
     readonly property string cmd: query.slice(1).trim()
@@ -36,7 +46,7 @@ PanelWindow {
 
     onVisibleChanged: {
         if (visible) {
-            query = ""; field.text = ""; sel = 0;
+            query = ""; field.text = ""; sel = 0; ptrX = -1; ptrY = -1;
             rankProc.running = true;
             focusTimer.restart();
         }
@@ -268,7 +278,7 @@ PanelWindow {
                         title: modelData.name
                         desc: modelData.desc || ""
                         onClicked: { win.sel = index; win.activate(); }
-                        onHoveredChanged: if (hovered) win.sel = index
+                        onPointerMoved: (gx, gy) => win.hoverAt(index, gx, gy)
                     }
                 }
                 // EmptyStates: "Không có ứng dụng …" with the closest app name
@@ -327,6 +337,7 @@ PanelWindow {
         property string desc
         readonly property bool hovered: rrMouse.containsMouse
         signal clicked()
+        signal pointerMoved(real gx, real gy)
         height: 62
         radius: 14
         color: first ? Fz.acc : (hovered ? Fz.fg(0.06) : "transparent")
@@ -353,6 +364,10 @@ PanelWindow {
             FIcon { name: "l-enter"; size: 14; color: Fz.ink; anchors.verticalCenter: parent.verticalCenter }
             FText { text: rr.mono ? "Enter" : Fz.tr("Mở"); px: 11.5; color: Fz.ink; anchors.verticalCenter: parent.verticalCenter }
         }
-        MouseArea { id: rrMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: rr.clicked() }
+        MouseArea {
+            id: rrMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            onClicked: rr.clicked()
+            onPositionChanged: (m) => { const g = mapToGlobal(m.x, m.y); rr.pointerMoved(g.x, g.y); }
+        }
     }
 }

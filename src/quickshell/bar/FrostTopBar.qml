@@ -85,6 +85,13 @@ Item {
     }
     Timer { interval: 1500; running: true; repeat: true; onTriggered: kbPoll.running = true }
 
+    // ---------- Ethernet + VPN (nmcli) ----------
+    // nguon chung: singletons/system/NetState.qml
+    readonly property bool wired: NetState.wired
+    readonly property var vpns: NetState.vpns
+    readonly property var vpnActive: NetState.vpnActive
+    function toggleVpn() { NetState.toggleVpn(); }
+
     readonly property int activeWs: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
     function wsOccupied(id) {
         let ws = Hyprland.workspaces.values.find(w => w.id === id);
@@ -339,13 +346,26 @@ Item {
                 visible: root.shown("wifi")
                 on: root.openWidget === "network" && Fz.networkTab !== "bt"
                 padX: 9
-                label: !root.wifiOn ? "Wi-Fi · " + Fz.tr("Tắt") : (root.ssid !== "" ? "Wi-Fi · " + root.ssid : "Wi-Fi · " + Fz.tr("Ngoại tuyến"))
+                // wired with no Wi-Fi network: show Ethernet instead of a red "offline"
+                readonly property bool eth: root.wired && root.ssid === ""
+                label: eth ? "Ethernet · " + Fz.tr("Đã kết nối")
+                     : !root.wifiOn ? "Wi-Fi · " + Fz.tr("Tắt") : (root.ssid !== "" ? "Wi-Fi · " + root.ssid : "Wi-Fi · " + Fz.tr("Ngoại tuyến"))
                 onClicked: Fz.open("network", "wifi")
                 // EmptyStates: no network → red "Ngoại tuyến"
-                readonly property bool offline: root.wifiOn && root.ssid === ""
+                readonly property bool offline: !eth && root.wifiOn && root.ssid === ""
                 readonly property color tint: offline && !on ? Fz.redTx : fgColor
-                FIcon { name: root.wifiOn && root.ssid !== "" ? "b-wifi" : "x-wifioff"; size: 15; color: wifiIt.tint; anchors.verticalCenter: parent.verticalCenter }
+                FIcon { name: wifiIt.eth ? "x-eth" : (root.wifiOn && root.ssid !== "" ? "b-wifi" : "x-wifioff"); size: 15; color: wifiIt.tint; anchors.verticalCenter: parent.verticalCenter }
 
+            }
+            BarItem {
+                id: vpnIt
+                visible: root.shown("wifi") && root.vpns.length > 0
+                on: root.vpnActive !== null
+                padX: 9
+                label: root.vpnActive ? "VPN · " + root.vpnActive.name + Fz.tr(" · bấm để tắt")
+                                      : "VPN · " + Fz.tr("Tắt") + (root.vpns.length ? Fz.tr(" · bấm để bật ") + root.vpns[0].name : "")
+                onClicked: root.toggleVpn()
+                FIcon { name: "x-vpn"; size: 15; color: vpnIt.fgColor; opacity: vpnIt.on ? 1 : 0.55; anchors.verticalCenter: parent.verticalCenter }
             }
             BarItem {
                 id: btIt

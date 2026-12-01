@@ -19,6 +19,13 @@ Item {
     // Main.qml sizes the popup to the content
     readonly property real fitHeight: panelCol.implicitHeight + 28
 
+    // ---------- Ethernet + VPN (nmcli) ----------
+    // nguon chung: singletons/system/NetState.qml
+    readonly property var eth: NetState.eth
+    readonly property var vpns: NetState.vpns
+    readonly property string vpnBusy: NetState.vpnBusy
+    function setVpn(name, on) { NetState.setVpn(name, on); }
+
     // ---------- Wi-Fi ----------
     readonly property var wifiDev: {
         let ds = Networking.devices ? (Networking.devices.values || []) : [];
@@ -90,7 +97,7 @@ Item {
         running: root.visible && root.isWifi && root.current !== null
         onTriggered: { speed.running = true; if (!pinger.running) pinger.running = true; }
     }
-    onVisibleChanged: if (visible) { scanMeta.running = true; if (wifiDev) wifiDev.scannerEnabled = true; }
+    onVisibleChanged: if (visible) { NetState.refresh(); scanMeta.running = true; if (wifiDev) wifiDev.scannerEnabled = true; }
     Component.onCompleted: { scanMeta.running = true; Fz.networkTab = activeMode; }
 
     // ---------- Bluetooth ----------
@@ -146,6 +153,32 @@ Item {
                     FIconBtn { ghost: true; icon: "n-refresh"; label: Fz.tr("Quét lại"); anchors.verticalCenter: parent.verticalCenter
                         onClicked: { if (root.wifiDev) { root.wifiDev.scannerEnabled = false; root.wifiDev.scannerEnabled = true; } scanMeta.running = true; } }
                     FToggle { on: Networking.wifiEnabled; onToggled: (v) => Networking.wifiEnabled = v; anchors.verticalCenter: parent.verticalCenter }
+                }
+            }
+
+            // ======== Có dây + VPN (nmcli) ========
+            Item {
+                visible: root.isWifi && root.eth.length > 0
+                width: parent.width; height: 40
+                Lbl { x: 4; width: parent.width - 4 - 110; anchors.verticalCenter: parent.verticalCenter
+                      title: "Ethernet"; sub: root.eth.length ? root.eth[0].dev + (root.eth[0].up ? " · " + root.eth[0].conn : "") : "" }
+                FChip { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
+                        kind: root.eth.length && root.eth[0].up ? "ok" : ""
+                        text: root.eth.length && root.eth[0].up ? Fz.tr("Đã kết nối") : Fz.tr("Ngắt") }
+            }
+            Caps { visible: root.isWifi && root.vpns.length > 0; px: 11; leftPadding: 4; topPadding: 4; text: "VPN" }
+            Repeater {
+                model: root.isWifi ? root.vpns : []
+                delegate: Item {
+                    required property var modelData
+                    width: panelCol.width; height: 40
+                    Lbl { x: 4; width: parent.width - 4 - 60; anchors.verticalCenter: parent.verticalCenter
+                          title: modelData.name
+                          sub: root.vpnBusy === modelData.name ? Fz.tr("Đang kết nối…")
+                             : modelData.active ? Fz.tr("Đang bật") + (modelData.ip ? " · " + modelData.ip : "") : Fz.tr("Tắt") }
+                    FToggle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
+                              on: modelData.active
+                              onToggled: (v) => root.setVpn(modelData.name, v) }
                 }
             }
 

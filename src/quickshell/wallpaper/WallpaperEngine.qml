@@ -561,6 +561,15 @@ ShellRoot {
                             sourceSize.width: parent.width > 0 ? Math.max(parent.width, parent.height * 2) : 0
                         }
 
+                        // Cap mat logo ZC: chop mat + phat sang (chi khi hinh nen co "<ten>.logo.json")
+                        WallEyes {
+                            anchors.fill: parent
+                            img: imgA
+                            shellScreen: barWindow.screen
+                            wallPath: !barWindow.isVideoA ? barWindow.pathA : ""
+                            active: layerA.visible && !barWindow.isVideoA
+                        }
+
                         Loader {
                             id: videoLoaderA
                             anchors.fill: parent
@@ -743,6 +752,15 @@ ShellRoot {
                             visible: !barWindow.isVideoB && barWindow.pathB !== ""
                             cache: true
                             sourceSize.width: parent.width > 0 ? Math.max(parent.width, parent.height * 2) : 0
+                        }
+
+                        // Cap mat logo ZC: chop mat + phat sang (chi khi hinh nen co "<ten>.logo.json")
+                        WallEyes {
+                            anchors.fill: parent
+                            img: imgB
+                            shellScreen: barWindow.screen
+                            wallPath: !barWindow.isVideoB ? barWindow.pathB : ""
+                            active: layerB.visible && !barWindow.isVideoB
                         }
 
                         Loader {
