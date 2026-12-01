@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Chay 1 lan khi dang nhap Hyprland: tat mic + tat Bluetooth.
+# Muon dung thi bat lai bang tay (thanh bar / phim tat), script khong dong vao nua.
+
+# Mic: cho PipeWire/WirePlumber co nguon thu am mac dinh (toi da ~20s) roi tat tieng.
+for _ in $(seq 40); do
+  wpctl get-volume @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && break
+  sleep 0.5
+done
+wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1 2>/dev/null
+
+# Bluetooth: cho controller xuat hien roi tat nguon.
+for _ in $(seq 40); do
+  bluetoothctl show 2>/dev/null | grep -q "Powered:" && break
+  sleep 0.5
+done
+# blueman-applet co the bat lai Bluetooth ngay sau khi khoi dong -> doi them roi tat lan nua.
+bluetoothctl power off >/dev/null 2>&1
+sleep 4
+bluetoothctl power off >/dev/null 2>&1
+wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1 2>/dev/null

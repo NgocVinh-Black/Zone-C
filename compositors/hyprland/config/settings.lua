@@ -35,6 +35,12 @@ hl.config({
     },
   },
 
+  -- Giu nguyen huong chia (tren/duoi hay trai/phai) khi resize, khong tu doi theo ti le khung.
+  -- SUPER + J bat/tat (keybinds.lua).
+  dwindle = {
+    preserve_split = true,
+  },
+
   -- window groups (tabs) in the Frost palette: acc pill for the active tab, surface for the rest
   group = {
     col = {

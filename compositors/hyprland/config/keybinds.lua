@@ -76,10 +76,10 @@ hl.bind("SUPER + U", hl.dsp.window.move({ out_of_group = true }))
 hl.bind("SUPER + SHIFT + Comma", hl.dsp.group.lock())
 
 -- Window actions
-hl.bind("SUPER + Left", hl.dsp.focus({ direction = "left" }))
-hl.bind("SUPER + Right", hl.dsp.focus({ direction = "right" }))
-hl.bind("SUPER + Up", hl.dsp.focus({ direction = "up" }))
-hl.bind("SUPER + Down", hl.dsp.focus({ direction = "down" }))
+hl.bind("SUPER + Left", hl.dsp.focus({ direction = "left" }), { release = true })
+hl.bind("SUPER + Right", hl.dsp.focus({ direction = "right" }), { release = true })
+hl.bind("SUPER + Up", hl.dsp.focus({ direction = "up" }), { release = true })
+hl.bind("SUPER + Down", hl.dsp.focus({ direction = "down" }), { release = true })
 hl.bind("SUPER + SHIFT + Left", hl.dsp.window.move({ direction = "left" }))
 hl.bind("SUPER + SHIFT + Right", hl.dsp.window.move({ direction = "right" }))
 hl.bind("SUPER + SHIFT + Up", hl.dsp.window.move({ direction = "up" }))
@@ -131,6 +131,14 @@ hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind("SUPER + ALT + Space", hl.dsp.window.float())
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.float({ action = "toggle" }))
+-- Bat/tat che do giu huong chia khi resize (dwindle.preserve_split). Khong doi layout ngay,
+-- chi doi cach Hyprland xu ly o lan resize tiep theo.
+hl.bind(mainMod .. " + J", function()
+  local on = not hl.get_config("dwindle.preserve_split")
+  hl.config({ dwindle = { preserve_split = on } })
+  local msg = on and "BAT: resize giu nguyen huong chia" or "TAT: resize tu doi huong chia theo khung"
+  hl.dispatch(hl.dsp.exec_cmd("notify-send -t 1500 'Giu huong chia' '" .. msg .. "'"))
+end)
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/smart-close"))
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/smart-close --force"))
 

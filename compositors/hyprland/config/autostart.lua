@@ -5,4 +5,6 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("zone-cd start")
   hl.exec_cmd("fcitx5 -d")
   hl.exec_cmd("blueman-applet")
+  -- Mo may: mic va Bluetooth mac dinh TAT, can thi bat lai bang tay
+  hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/login-mic-bt-off")
 end)
