@@ -1,7 +1,9 @@
 // Zone-C AI bot: a click-through overlay pinned on every workspace, shown while Claude Code runs.
-// A rigged 3D chibi ninja (katana on his back, frost rim light), pre-rendered from Blender into
-// sprite sheets in ninja/: idle, sleep, run (working), ask (wave), and slash for done
-// (draws the katana from his back, cuts, sheathes it). done.png (jump + fist) is kept as a spare.
+// A chibi stickman in a suit whose legs always burn with blue hellfire, as sprite sheets in kicker/:
+// idle (one still pose that breathes; fidget now and then taps a toe), sleep (dozing), ignite (stomps,
+// flames flare) then run1-3 (dash, spin kicks, slide kicks) in random order while working, ask
+// (waves at you), bow (skids to a stop and bows like a gentleman) when done. The drawn frames were
+// motion-interpolated to 3x; recolor.frag tints the blue to the theme and keeps the flames moving.
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -100,6 +102,8 @@ ShellRoot {
         property bool en: false
         property string accentHex: ""
         readonly property color cGlow: light ? "#7fdcef" : "#8fe3f2"
+        // the bot's flames, tie and rim light take this colour: the chosen accent, else the Frost glow
+        readonly property color cFlame: light ? "#2f5d72" : (accentHex || "#9fd3e0")
         readonly property color cGreen: light ? "#8fd6ad" : "#a6dcbc"
         readonly property color cYellow: light ? "#f0d98c" : "#ecdcaa"
         readonly property color cText: light ? "#1f2d35" : "#edf3f6"
@@ -137,11 +141,14 @@ ShellRoot {
         property bool sleepy: false    // idle for a long while
         property real hop: 0           // picked up: a little jump, 0..1
         property bool doneShown: false // the done move has played once
+        property bool ignited: false   // the stomp that starts a working stretch has played
+        property bool fidget: false    // idle: now and then taps a toe and tosses his fringe
+        property string runAnim: "run1" // the kick routine playing while working
         // which sprite sheet plays
-        readonly property string anim: mode === "thinking" && !sleepy ? "run"
+        readonly property string anim: mode === "thinking" && !sleepy ? (ignited ? runAnim : "ignite")
                                      : mode === "ask" ? "ask"
-                                     : mode === "done" && !doneShown ? "slash"
-                                     : sleepy ? "sleep" : "idle"
+                                     : mode === "done" && !doneShown ? "bow"
+                                     : sleepy ? "sleep" : fidget ? "fidget" : "idle"
 
         // `qs ipc -p <this file> call cat state thinking|done|ask|idle`
         IpcHandler {
@@ -156,11 +163,24 @@ ShellRoot {
             if (s === mode && s !== "done") return
             mode = s
             sleepy = false
+            fidget = false
             dozeTimer.restart()
             doneShown = false
+            if (s === "thinking") ignited = false
             if (s === "done") doneTimer.restart()
         }
+        // another kick routine, never the same one twice in a row
+        function nextRun() {
+            const all = ["run1", "run2", "run3"].filter(r => r !== runAnim)
+            runAnim = all[Math.floor(Math.random() * all.length)]
+        }
         Timer { id: doneTimer; interval: 6000; onTriggered: if (win.mode === "done") win.mode = "idle" }
+        Timer {
+            id: fidgetTimer
+            interval: 9000 + Math.random() * 9000
+            running: win.anim === "idle"
+            onTriggered: { win.fidget = true; interval = 9000 + Math.random() * 9000 }
+        }
         // nods off after a minute and a half with nothing to do
         Timer { id: dozeTimer; interval: 90000; running: win.mode === "idle"; onTriggered: win.sleepy = true }
 
@@ -183,37 +203,77 @@ ShellRoot {
             }
 
             // ---------- the bot: one sprite sheet per state, 8 frames a row, 320 px frames ----------
+            // once: plays through and hands over (ignite -> kicks, kicks -> other kicks, bow -> idle)
             Item {
                 id: bot
                 width: 190; height: 190
                 x: 85
                 y: 113 - 40 * win.hop
+                // recolour the sheets' blue to the theme (recolor.frag)
+                layer.enabled: true
+                layer.smooth: true
+                layer.effect: ShaderEffect {
+                    property color target: win.cFlame
+                    property real time: 0
+                    property real flicker: 1
+                    fragmentShader: Qt.resolvedUrl("recolor.frag.qsb")
+                    // the flames burn on between sprite frames
+                    NumberAnimation on time { from: 0; to: 600; duration: 600000; loops: Animation.Infinite }
+                }
+
+                // breathing in the calm states: a slow rise and fall from the feet, a slight sway
+                property real breath: 0
+                readonly property bool calm: win.anim === "idle" || win.anim === "fidget" || win.anim === "sleep" || win.anim === "ask"
+                NumberAnimation on breath {
+                    from: 0; to: Math.PI * 2; loops: Animation.Infinite
+                    duration: win.anim === "sleep" ? 4600 : 3200
+                }
+                transform: [
+                    Scale {
+                        origin.x: bot.width / 2; origin.y: bot.height * 0.95
+                        yScale: 1 + (bot.calm ? (win.anim === "sleep" ? 0.018 : 0.012) * Math.sin(bot.breath) : 0)
+                        xScale: 1 - (bot.calm ? 0.004 * Math.sin(bot.breath) : 0)
+                    },
+                    Rotation {
+                        origin.x: bot.width / 2; origin.y: bot.height * 0.95
+                        angle: win.anim === "idle" ? 0.7 * Math.sin(bot.breath * 0.5) : 0
+                    }
+                ]
 
                 Repeater {
                     model: [
-                        { name: "idle",  frames: 48, fps: 24, once: false },
-                        { name: "sleep", frames: 64, fps: 18, once: false },
-                        { name: "run",   frames: 16, fps: 24, once: false },
-                        { name: "done",  frames: 37, fps: 24, once: true },
-                        { name: "slash", frames: 53, fps: 24, once: true },
-                        { name: "ask",   frames: 40, fps: 24, once: false }
+                        { name: "idle",   frames: 1,  fps: 1,  loops: 0 },
+                        { name: "fidget", frames: 21, fps: 12, loops: 1 },
+                        { name: "sleep",  frames: 24, fps: 7,  loops: 0 },
+                        { name: "ignite", frames: 16, fps: 16, loops: 1 },
+                        { name: "run1",   frames: 21, fps: 20, loops: 3 },
+                        { name: "run2",   frames: 24, fps: 18, loops: 2 },
+                        { name: "run3",   frames: 24, fps: 18, loops: 2 },
+                        { name: "bow",    frames: 34, fps: 15, loops: 1 },
+                        { name: "ask",    frames: 24, fps: 14, loops: 0 }
                     ]
                     delegate: AnimatedSprite {
                         id: sprite
                         required property var modelData
                         anchors.fill: parent
-                        source: Qt.resolvedUrl("ninja/" + modelData.name + ".png")
+                        source: Qt.resolvedUrl("kicker/" + modelData.name + ".png")
                         frameWidth: 320; frameHeight: 320
                         frameCount: modelData.frames
                         frameRate: modelData.fps
-                        loops: modelData.once ? 1 : AnimatedSprite.Infinite
+                        loops: modelData.loops || AnimatedSprite.Infinite
                         finishBehavior: AnimatedSprite.FinishAtFinalFrame
-                        interpolate: false
+                        // the sheets are motion-interpolated (3 frames per drawn one); blend the rest
+                        interpolate: true
                         smooth: true
                         visible: win.anim === modelData.name
                         running: visible
                         onVisibleChanged: if (visible) { currentFrame = 0; restart() }
-                        onFinished: if (modelData.once) win.doneShown = true
+                        onFinished: {
+                            if (modelData.name === "ignite") win.ignited = true
+                            else if (modelData.name === "bow") win.doneShown = true
+                            else if (modelData.name === "fidget") win.fidget = false
+                            else if (modelData.name.startsWith("run")) win.nextRun()
+                        }
                     }
                 }
             }

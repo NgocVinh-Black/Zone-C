@@ -353,8 +353,8 @@ deploy_float_cat() {
     [ -d "$src" ] || return 0
     mkdir -p "$dest" "$HOME/.local/state/float-cat" "$BIN_DIR"
     cp -r "$src/." "$dest/"
-    # the cat's picture layers and tinting are gone: the bot is drawn in QML
-    rm -rf "$dest/gray" "$dest/src" "$dest/themed" "$dest/cat.svg"
+    # the cat's picture layers and the old ninja sheets are gone
+    rm -rf "$dest/gray" "$dest/src" "$dest/themed" "$dest/cat.svg" "$dest/ninja"
 
     if [ -f "$REPO_ROOT/config/local-bin/float-cat" ]; then
         cp "$REPO_ROOT/config/local-bin/float-cat" "$BIN_DIR/float-cat"

@@ -89,13 +89,13 @@ thì bật trong Cài đặt → Chuột & touchpad.
 
 ## Bot AI float-cat (Claude Code)
 
-Bot AI nổi ở góc màn hình, hiện trên mọi workspace, không chặn chuột: đầu tròn kiểu mũ phi hành gia có ăng-ten,
-kính che mặt, hai mắt sáng và vòng cằm phát sáng. Nó lơ lửng, nheo mắt, chớp mắt, liếc nhìn, rảnh lâu thì nhắm mắt.
-Màu lấy theo theme Frost (sáng / tối, màu nhấn) đang dùng.
+Bot AI nổi ở góc màn hình, hiện trên mọi workspace, không chặn chuột: một người que chibi mặc vest,
+tóc mái che một mắt, hai chân luôn bốc lửa địa ngục. Rảnh thì đứng đút tay túi quần, thở và thỉnh thoảng
+gõ chân hất tóc; rảnh lâu thì ngồi ngủ gật. Lửa, cà vạt và viền sáng lấy màu theo theme Frost (sáng / tối, màu nhấn).
 
 Khi dùng [Claude Code](https://claude.com/claude-code), bot cho biết Claude đang làm gì:
-mắt đảo đọc và ánh sáng chạy dọc vòng cằm khi đang chạy; mắt cười, vòng cằm xanh lá và dấu ✓ khi xong;
-mắt mở to, vòng cằm vàng và "Cần bạn nè!" khi chờ bạn duyệt.
+dậm chân bùng lửa rồi chạy và tung các đòn đá khi đang chạy; trượt dừng, cúi chào kiểu quý ông và dấu ✓ khi xong;
+vẫy tay và "Cần bạn nè!" khi chờ bạn duyệt.
 
 Script cài đặt chép bot vào `~/.local/share/float-cat` và lệnh `float-cat` vào `~/.local/bin`.
 Để bot đi theo Claude Code, thêm các hook sau vào `~/.claude/settings.json` (gộp với `hooks` đang có):
