@@ -21,7 +21,9 @@ Rectangle {
         delegate: Rectangle {
             required property int index
             readonly property var it: col.children[index]
-            visible: index > 0 && it && it.visible && it.height > 0
+            // only between rows: skip the first *visible* row (an empty Repeater or hidden row
+            // can sit at index 0, which used to draw a stray line over the group's top border)
+            visible: it && it.visible && it.height > 0 && it.y > 0
             x: 1; width: root.width - 2; height: 1
             y: it ? it.y + 1 : 0
             color: Fz.line

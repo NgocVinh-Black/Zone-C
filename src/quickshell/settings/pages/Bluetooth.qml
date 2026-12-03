@@ -31,7 +31,7 @@ Column {
         SRow {
             icon: "s-bt"; iconOn: page.adapter !== null && page.adapter.enabled; title: "Bluetooth"
             sub: page.adapter ? Fz.tr("Hiển thị với tên “") + (page.adapter.name || "zone-c") + "”" : Fz.tr("Không tìm thấy bộ điều hợp")
-            FToggle { on: page.adapter !== null && page.adapter.enabled; onToggled: (v) => { if (page.adapter) page.adapter.enabled = v; } }
+            FToggle { on: page.adapter !== null && page.adapter.enabled; onToggled: (v) => BtPower.set(v) }
         }
         SRow {
             title: Fz.tr("Cho phép thiết bị khác tìm thấy")

@@ -898,7 +898,7 @@ Item {
                             onLeftClicked: {
                                 Sounds.playSfx("system/quick_click.wav");
                                 if (Bluetooth.defaultAdapter) {
-                                    Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled;
+                                    BtPower.toggle();
                                 }
                             }
                             onRightClicked: {
@@ -918,7 +918,7 @@ Item {
                                     root.btStateBeforeAirplane = root.btRadioEnabled;
                                     root.wifiStateBeforeAirplane = root.wifiRadioEnabled;
                                     Networking.wifiEnabled = false;
-                                    if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = false;
+                                    BtPower.set(false);
                                 } else {
                                     let restoreWifi = root.wifiStateBeforeAirplane;
                                     let restoreBt = root.btStateBeforeAirplane;
@@ -926,7 +926,7 @@ Item {
                                         restoreWifi = true;
                                     }
                                     Networking.wifiEnabled = restoreWifi;
-                                    if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = restoreBt;
+                                    BtPower.set(restoreBt);
                                 }
                             }
                         }

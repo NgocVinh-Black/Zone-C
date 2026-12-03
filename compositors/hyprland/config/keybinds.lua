@@ -30,6 +30,16 @@ hl.bind("CTRL + SUPER + Equal", hl.dsp.exec_cmd("playerctl next"), { locked = tr
 hl.bind("CTRL + SUPER + Minus", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
 
+-- Chuyen TAT CA cua so cua workspace dang dung sang workspace i, roi nhay theo (CTRL + SUPER + SHIFT + so)
+local function move_all_windows(target)
+  local ws = hl.get_active_workspace()
+  if not ws or ws.id == target then return end
+  for _, w in ipairs(hl.get_workspace_windows(tostring(ws.id)) or {}) do
+    hl.dispatch(hl.dsp.window.move({ workspace = tostring(target), window = "address:" .. w.address, follow = false }))
+  end
+  hl.dispatch(hl.dsp.exec_cmd("zone-c msg workspace " .. target))
+end
+
 -- Workspaces
 for i = 1, 10 do
   local key = i % 10 -- 10 maps to key 0
@@ -38,6 +48,7 @@ for i = 1, 10 do
   hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.exec_cmd("zone-c msg workspace " .. i .. " move"))
   hl.bind("CTRL + SUPER + " .. key, fn.wsaction("focus", "group", i))
   hl.bind("CTRL + SUPER + ALT + " .. key, fn.wsaction("move", "group", i))
+  hl.bind("CTRL + SUPER + SHIFT + " .. key, function() move_all_windows(i) end)
 end
 
 -- Go to workspace -1/+1
@@ -139,6 +150,8 @@ hl.bind(mainMod .. " + J", function()
   local msg = on and "BAT: resize giu nguyen huong chia" or "TAT: resize tu doi huong chia theo khung"
   hl.dispatch(hl.dsp.exec_cmd("notify-send -t 1500 'Giu huong chia' '" .. msg .. "'"))
 end)
+-- Doi huong chia cua so dang focus: trai/phai <-> tren/duoi (dwindle togglesplit)
+hl.bind(mainMod .. " + O", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/smart-close"))
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/smart-close --force"))
 

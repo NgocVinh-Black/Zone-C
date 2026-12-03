@@ -2962,7 +2962,7 @@ Item {
                                 if (window.expectedBtPower === "on") Sounds.playSfx("network/power_on.wav"); else Sounds.playSfx("network/power_off.wav");
                                 btPendingReset.restart();
                                 window.btPower = window.expectedBtPower;
-                                if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = (window.expectedBtPower === "on");
+                                BtPower.set(window.expectedBtPower === "on");
                             }
                         }
                     }

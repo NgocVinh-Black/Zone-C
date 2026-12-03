@@ -10,6 +10,8 @@ done
 wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1 2>/dev/null
 
 # Bluetooth: cho controller xuat hien roi tat nguon.
+# Go khoa rfkill truoc: neu card bi soft-block thi bat lai tren bar se khong duoc, ket noi loi.
+rfkill unblock bluetooth 2>/dev/null
 for _ in $(seq 40); do
   bluetoothctl show 2>/dev/null | grep -q "Powered:" && break
   sleep 0.5

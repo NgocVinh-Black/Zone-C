@@ -14,11 +14,13 @@ hl.config({
     active_opacity = 1.0,
     inactive_opacity = 1.0,
     blur = {
-      enabled = true,
+      enabled = false, -- tat blur de nhe iGPU o 4K (bat lai: true)
       -- closer to the design's backdrop-filter: blur(20px) behind the 0.86 terminal and glass panels
-      size = 10,
-      passes = 3,
+      -- Toi uu cho iGPU UHD 770 o 4K: 2 pass nhe hon ~1/3 so voi 3 pass, nhin gan nhu nhau
+      size = 8,
+      passes = 2,
       new_optimizations = true,
+      xray = false,
     },
     shadow = {
       enabled = false,
@@ -36,7 +38,6 @@ hl.config({
   },
 
   -- Giu nguyen huong chia (tren/duoi hay trai/phai) khi resize, khong tu doi theo ti le khung.
-  -- SUPER + J bat/tat (keybinds.lua).
   dwindle = {
     preserve_split = true,
   },
@@ -67,6 +68,12 @@ hl.config({
         locked_inactive = "rgba(2a353bcc)",
       },
     },
+  },
+
+  -- Lich ve khung hinh moi (tranh giat tren iGPU) + direct scanout cho game/video fullscreen
+  render = {
+    new_render_scheduling = true,
+    direct_scanout = 2,
   },
 
   misc = {
@@ -138,6 +145,46 @@ hl.window_rule({
   size   = "(monitor_w*0.6) (monitor_h*0.75)",
   center = true,
 })
+
+-- Cua so Picture-in-Picture cua Chrome/Firefox (YouTube...): noi tren cung, ghim theo moi workspace
+-- (pin = di theo man hinh dang dung), dat goc duoi phai, giu ty le khung video.
+hl.window_rule({
+  name  = "pip-pinned",
+  match = { title = "^(Picture in picture|Picture-in-Picture)$" },
+
+  float             = true,
+  pin               = true,
+  keep_aspect_ratio = true,
+  size              = "(monitor_w*0.3) (monitor_w*0.3*9/16)",
+  move              = "(monitor_w-window_w-24) (monitor_h-window_h-24)",
+})
+
+-- PiP keo len sat dinh man hinh thi phan tren bi thanh bar (layer Top, nhan chuot) de len: bam vao
+-- do la bam vao bar, nen "nam khong duoc". Khi PiP dung yen ~0.8s ma mep tren nam duoi bar,
+-- day no xuong ngay duoi bar. Timer cu (neu reload) duoc tat truoc de khong chay trung.
+local PIP_TOP = 60   -- bar chiem 46px (reserved) + khoang trong
+if _G.__pip_guard then _G.__pip_guard:set_enabled(false) end
+local pip_last = {}
+_G.__pip_guard = hl.timer(function()
+  for _, w in ipairs(hl.get_windows() or {}) do
+    local at = w.at or {}
+    local x, y = at.x or at[1], at.y or at[2]
+    local t = w.title or ""
+    if (t == "Picture in picture" or t == "Picture-in-Picture") and x and y and w.floating and w.mapped then
+      local key, pos = w.address, x .. "," .. y
+      local last = pip_last[key]
+      if y < PIP_TOP and last and last.pos == pos then
+        last.n = last.n + 1
+        if last.n >= 2 then
+          hl.dispatch(hl.dsp.window.move({ x = x, y = PIP_TOP, window = "address:" .. w.address }))
+          pip_last[key] = nil
+        end
+      else
+        pip_last[key] = { pos = pos, n = 0 }
+      end
+    end
+  end
+end, { timeout = 400, type = "repeat" })
 
 -- Zone-C's own apps (Tệp, Giám sát hệ thống, Cửa hàng ứng dụng, Cài đặt) are ordinary windows: they
 -- tile like every other app instead of floating over the workspace.

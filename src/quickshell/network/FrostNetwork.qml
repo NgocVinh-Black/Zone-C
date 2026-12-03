@@ -309,7 +309,7 @@ Item {
                 Lbl { x: 4; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
                       title: "Bluetooth"; sub: Fz.tr("Hiển thị với tên “") + (root.adapter ? (root.adapter.name || SystemInfo.hostname) : SystemInfo.hostname) + "”" }
                 FToggle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
-                          on: root.adapter ? root.adapter.enabled : false; onToggled: (v) => { if (root.adapter) root.adapter.enabled = v; } }
+                          on: root.adapter ? root.adapter.enabled : false; onToggled: (v) => BtPower.set(v) }
             }
             Caps { visible: !root.isWifi && root.paired.length > 0; px: 11; leftPadding: 4; topPadding: 4; text: Fz.tr("Đã ghép nối") }
             Grp {
