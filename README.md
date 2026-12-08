@@ -186,13 +186,10 @@ Lưu ý:
 ### Ghi chú và lịch qua Notion
 
 Ghi chú (icon cạnh đồng hồ) và lịch đồng bộ với Notion bằng service `zone-c-notion`, nên xem/sửa được trên mọi máy,
-cả web và điện thoại. Mỗi máy cần file `~/.config/zone-c/notion.env` (quyền 600, không đưa vào repo):
+cả web và điện thoại.
 
-```
-NOTION_TOKEN=ntn_...            # khoá integration, notion.so/my-integrations
-NOTION_NOTES_DS=...             # data source id database "Ghi chú"
-NOTION_EVENTS_DS=...            # data source id database "Lịch"
-```
-
-Chép nguyên file này từ máy đang chạy sang máy mới, rồi `systemctl --user restart zone-c-notion`.
-Kiểm tra: `zone-c-notion check`.
+- **Máy đầu tiên**: `zone-c-notion setup`, dán khoá integration (notion.so/my-integrations), chọn `y` để mã hoá khoá
+  bằng một mật khẩu, rồi `zone-c-sync push "Notion key (encrypted)"`. Repo chỉ chứa bản mã hoá
+  `config/zone-c/notion.env.gpg`, bản thường `~/.config/zone-c/notion.env` không bao giờ vào repo.
+- **Máy khác**: `zone-c-sync` thấy máy chưa có khoá sẽ hỏi mật khẩu, giải mã và bật đồng bộ.
+- Kiểm tra: `zone-c-notion check` · log: `journalctl --user -u zone-c-notion -f`.
