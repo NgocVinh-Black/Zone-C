@@ -1,0 +1,6 @@
+[Unit]
+Description=Trần RAM cho Google Chrome (đổi MemoryHigh rồi: systemctl --user daemon-reload)
+
+[Slice]
+# Chạm mức này thì kernel ép chính app này đẩy bớt ra swap, máy không bị kéo lag theo.
+MemoryHigh=7G

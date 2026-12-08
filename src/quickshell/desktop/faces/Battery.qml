@@ -5,6 +5,7 @@ import "../../frost"
 
 // "Pin": battery level and time left, in the Frost card style.
 Glass {
+    color: Fz.glassDesk
     id: root
     implicitWidth: 260
     implicitHeight: 90

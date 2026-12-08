@@ -1,0 +1,3 @@
+#!/bin/sh
+# Chạy VS Code trong app-vscode.slice (trần RAM: ~/.config/systemd/user/app-vscode.slice)
+exec systemd-run --user --scope --slice=app-vscode.slice --collect -q /usr/bin/code "$@"

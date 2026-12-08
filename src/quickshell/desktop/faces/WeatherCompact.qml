@@ -4,6 +4,7 @@ import "../../frost"
 
 // "Thời tiết · gọn" (Widgets artboard): icon, temperature, place and sky.
 Glass {
+    color: Fz.glassDesk
     implicitWidth: 300
     implicitHeight: 150
     radius: 22

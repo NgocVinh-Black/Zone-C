@@ -1,0 +1,12 @@
+[Unit]
+Description=ram-guard – kill theo danh sách ưu tiên khi RAM gần tràn
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/ram-guard
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

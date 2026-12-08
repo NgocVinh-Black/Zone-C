@@ -219,7 +219,7 @@ Item {
         id: centerPill
         // centred, but pushed aside (and the date dropped) rather than drawn over the side groups
         readonly property real leftEnd: leftPill.x + leftPill.width + 8
-        readonly property real rightStart: rightRow.x - 8
+        readonly property real rightStart: rightRow.x - 8 - (notePill.width + 8)
         x: Math.max(leftEnd, Math.min((root.width - width) / 2, rightStart - width))
         anchors.verticalCenter: parent.verticalCenter
 
@@ -259,6 +259,34 @@ Item {
             onClicked: Fz.open("calendar")
             FIcon { name: Fz.weatherIcon(Weather.currentIcon); size: 15; color: weatherIt.fgColor; anchors.verticalCenter: parent.verticalCenter }
             FText { text: Weather.currentTemp !== "" ? Math.round(Number(Weather.currentTemp)) + "°" : "--°"; color: weatherIt.fgColor; px: 13; weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+        }
+    }
+
+    // ---------- ghi chú: pill nhỏ ngay bên phải đồng hồ · thời tiết ----------
+    BarPill {
+        id: notePill
+        x: centerPill.x + centerPill.width + 8
+        anchors.verticalCenter: parent.verticalCenter
+        visible: x + width < rightRow.x - 8
+        // where the notes panel drops from (screen coordinates of the icon's bottom centre)
+        function publish() {
+            if (!visible) return;
+            let p = noteIt.mapToItem(null, noteIt.width / 2, noteIt.height);
+            let m = root.barWindow ? root.barWindow.margins : null;
+            NoteState.anchorX = p.x + (m ? m.left : 0);
+            NoteState.anchorY = p.y + (m ? m.top : 0) + (notePill.height - noteIt.height) / 2;
+        }
+        onXChanged: publish()
+        onWidthChanged: publish()
+        Component.onCompleted: Qt.callLater(publish)
+        BarItem {
+            id: noteIt
+            on: NoteState.open && NoteState.pinned
+            label: ""
+            onClicked: NoteState.toggle()
+            onHoveredChanged: { if (hovered) notePill.publish(); NoteState.barHover = hovered; }
+            FIcon { name: "x-note"; size: 15; color: noteIt.fgColor; anchors.verticalCenter: parent.verticalCenter }
+            FText { visible: NoteState.notes.length > 0; mono: true; text: NoteState.notes.length; color: noteIt.fgColor; opacity: 0.75; px: 12; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 

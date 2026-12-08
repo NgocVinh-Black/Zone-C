@@ -4,6 +4,7 @@ import "../../frost"
 
 // "Người dùng": avatar, user@host and uptime, matching the system panel header.
 Glass {
+    color: Fz.glassDesk
     implicitWidth: 260
     implicitHeight: 110
     radius: 22

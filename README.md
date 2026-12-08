@@ -141,3 +141,15 @@ Cấu hình mẫu cho các compositor khác (niri, sway) nằm trong thư mục 
 Zone-C là tác phẩm phái sinh của [Serpantinum](https://github.com/ilyamiro/serpantinum) © ilyamiro,
 phân phối theo [GNU AGPL-3.0](LICENSE.md).
 Mọi bản phân phối lại hoặc chỉnh sửa tiếp theo cũng phải giữ giấy phép AGPL-3.0 và ghi công các tác giả.
+
+## Đồng bộ nhiều máy
+
+`zone-c-sync` giữ mọi máy giống hệt repo (shell, Hyprland, script trong `~/.local/bin`, systemd user, ram-guard…):
+
+| Lệnh | Việc |
+|---|---|
+| `zone-c-sync` | Kéo repo mới nhất rồi chép ra máy, file cũ bị thay được backup ở `~/.local/state/zone-c-sync/` |
+| `zone-c-sync check` | Xem máy khác repo chỗ nào, không đổi gì |
+| `zone-c-sync push "mô tả"` | Gom thay đổi trên máy vào repo, commit và push |
+
+Máy đã cài trước khi có lệnh này: `git clone https://github.com/NgocVinh-Black/Zone-C ~/Zone-C && ~/Zone-C/config/local-bin/zone-c-sync`.

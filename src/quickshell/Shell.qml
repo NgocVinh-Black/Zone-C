@@ -26,6 +26,7 @@ ShellRoot {
     FrostOverview {}
     FrostTray {}
     FrostEmoji {}
+    FrostNotes {}
     FrostPower {}
     FrostFiles {}
     FrostTaskManager {}

@@ -4,6 +4,7 @@ import "../../frost"
 
 // Desktop weather card (Main.dc.html): place, big temperature, next hours, wind / humidity / feels-like chips.
 Glass {
+    color: Fz.glassDesk
     id: root
     implicitWidth: 348
     implicitHeight: col.implicitHeight + 40

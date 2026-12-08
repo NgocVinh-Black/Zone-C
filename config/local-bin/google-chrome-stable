@@ -1,0 +1,3 @@
+#!/bin/sh
+# Chạy Chrome trong app-chrome.slice (trần RAM: ~/.config/systemd/user/app-chrome.slice)
+exec systemd-run --user --scope --slice=app-chrome.slice --collect -q /usr/bin/google-chrome-stable "$@"

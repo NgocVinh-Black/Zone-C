@@ -32,7 +32,7 @@ Item {
         fgRgb: [237, 243, 246], accRgb: [214, 230, 236], glowRgb: [159, 211, 224], surfRgb: [28, 36, 40],
         redRgb: [255, 123, 123], greenRgb: [166, 220, 188], yellowRgb: [236, 220, 170],
         wellRgb: [0, 0, 0], wellK: 1.0,
-        glass: Qt.rgba(28 / 255, 36 / 255, 40 / 255, 0.74), glass2: Qt.rgba(35 / 255, 45 / 255, 50 / 255, 0.86),
+        glass: Qt.rgba(28 / 255, 36 / 255, 40 / 255, 1.0), glass2: Qt.rgba(35 / 255, 45 / 255, 50 / 255, 1.0),   // was 0.74 / 0.86 (meant for compositor blur, now off: anything lower lets text behind bleed through)
         scrim: Qt.rgba(14 / 255, 20 / 255, 24 / 255, 0.34), scrimDeep: Qt.rgba(14 / 255, 20 / 255, 24 / 255, 0.62),
         scrimNight: Qt.rgba(10 / 255, 15 / 255, 18 / 255, 0.78),
         cardFill: Qt.rgba(237 / 255, 243 / 255, 246 / 255, 0.045),
@@ -47,7 +47,7 @@ Item {
         fgRgb: [31, 45, 53], accRgb: [47, 93, 114], glowRgb: [47, 93, 114], surfRgb: [244, 248, 250],
         redRgb: [179, 38, 30], greenRgb: [34, 102, 65], yellowRgb: [110, 84, 14],
         wellRgb: [31, 45, 53], wellK: 0.3,
-        glass: Qt.rgba(244 / 255, 248 / 255, 250 / 255, 0.80), glass2: Qt.rgba(244 / 255, 248 / 255, 250 / 255, 0.88),
+        glass: Qt.rgba(244 / 255, 248 / 255, 250 / 255, 1.0), glass2: Qt.rgba(244 / 255, 248 / 255, 250 / 255, 1.0),   // was 0.80 / 0.88
         scrim: Qt.rgba(238 / 255, 244 / 255, 247 / 255, 0.22), scrimDeep: Qt.rgba(238 / 255, 244 / 255, 247 / 255, 0.55),
         scrimNight: Qt.rgba(238 / 255, 244 / 255, 247 / 255, 0.72),
         cardFill: Qt.rgba(1, 1, 1, 0.55),
@@ -81,6 +81,8 @@ Item {
     readonly property color redTx: t.redTx
     readonly property color knob: t.knob
     readonly property color glass: t.glass
+    // desktop cards sit only on the wallpaper, so they keep the original see-through glass
+    readonly property color glassDesk: Qt.rgba(t.glass.r, t.glass.g, t.glass.b, light ? 0.80 : 0.74)
     readonly property color glass2: t.glass2
     readonly property color scrim: t.scrim
     readonly property color scrimDeep: t.scrimDeep

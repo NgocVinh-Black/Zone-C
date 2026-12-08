@@ -5,6 +5,8 @@ var icons = {"Alerts:a-bat":{"parts":[{"d":"M4.5 7.0h12.0a2.5 2.5 0 0 1 2.5 2.5v
 
 // Weather icons the design never drew (lucide): storm, snow, fog, partly cloudy, drizzle.
 var extra = {
+    // Ghi chu: to giay co but (lucide notebook-pen)
+    "x-note": {"parts":[{"d":"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4","fill":false,"stroke":true,"sw":null},{"d":"M2 6h4M2 10h4M2 14h4M2 18h4","fill":false,"stroke":true,"sw":null},{"d":"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z","fill":false,"stroke":true,"sw":null}],"vb":[0,0,24,24]},
     // Cong mang LAN (RJ45) cho Ethernet, thay icon phich cam s-eth
     "x-eth": {"parts":[{"d":"m15 20 3-3h2a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2l3 3z","fill":false,"stroke":true,"sw":null},{"d":"M6 8v1M10 8v1M14 8v1M18 8v1","fill":false,"stroke":true,"sw":null}],"vb":[0,0,24,24]},
     // VPN: khien bao ve co o khoa ben trong

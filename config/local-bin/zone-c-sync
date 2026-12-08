@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# zone-c-sync – giữ mọi máy dùng Zone-C giống hệt nhau, qua repo GitHub.
+#
+#   zone-c-sync               kéo repo mới nhất rồi chép ra máy (file cũ bị thay được backup)
+#   zone-c-sync check         chỉ xem máy này khác repo chỗ nào, không đổi gì
+#   zone-c-sync collect       chép thay đổi trên máy NGƯỢC vào repo (để xem lại rồi tự commit)
+#   zone-c-sync push "msg"    collect + commit + push lên GitHub
+#
+# Repo: $ZONE_C_REPO, ~/Zone-C hoặc ~/.cache/zone-c-installer (chưa có thì clone về ~/Zone-C).
+# Backup: ~/.local/state/zone-c-sync/<ngày-giờ>/ (giữ nguyên đường dẫn tính từ ~).
+set -euo pipefail
+
+SLUG="NgocVinh-Black/Zone-C"
+REPO=""
+for d in "${ZONE_C_REPO:-}" "$HOME/Zone-C" "${XDG_CACHE_HOME:-$HOME/.cache}/zone-c-installer"; do
+    [ -n "$d" ] && [ -d "$d/.git" ] && { REPO="$d"; break; }
+done
+if [ -z "$REPO" ]; then
+    REPO="$HOME/Zone-C"
+    git clone "https://github.com/$SLUG.git" "$REPO"
+fi
+
+# repo | nơi trên máy | all = lấy cả file mới trong thư mục máy khi collect, tracked = chỉ file repo đã có
+# (foot, fastfetch không nằm đây: theme tự sinh lại chúng; sddm/portal cần sudo, để install.sh lo)
+MAP=(
+    "src|$HOME/.local/share/zone-c/src|all"
+    "bin|$HOME/.local/share/zone-c/bin|all"
+    "compositors/hyprland|$HOME/.config/hypr|all"
+    "config/local-bin|$HOME/.local/bin|tracked"
+    "config/float-cat|$HOME/.local/share/float-cat|tracked"
+    "config/systemd|$HOME/.config/systemd|tracked"
+    "config/ram-guard|$HOME/.config/ram-guard|tracked"
+    "config/kitty|$HOME/.config/kitty|tracked"
+    "config/cava|$HOME/.config/cava|tracked"
+    "config/fcitx5|$HOME/.config/fcitx5|tracked"
+    "config/qt6ct|$HOME/.config/qt6ct|tracked"
+    "config/icons|$HOME/.local/share/icons/hicolor/scalable/apps|tracked"
+    "config/applications|$HOME/.local/share/applications|tracked"
+    "config/code-flags.conf|$HOME/.config/code-flags.conf|tracked"
+)
+
+# rác không bao giờ đưa vào repo: backup tay, cache python, logo.json đã thay đường dẫn theo máy
+skip() {
+    case "$1" in
+        *.bak|*.bak[0-9]*|*.bak-*|*.bak.*|*.qml.*|*.lua.*|*~|*.orig|*/__pycache__/*|*.pyc|*.logo.json) return 0 ;;
+    esac
+    return 1
+}
+
+# in "rel_trong_repo<TAB>đường_dẫn_máy" cho mọi file repo đang theo dõi; qmldir để cuối
+# (Quickshell tự reload khi file đổi: type mới phải có file trước khi qmldir nhắc tới nó)
+tracked_pairs() {
+    local entry r live mode f
+    for entry in "${MAP[@]}"; do
+        IFS='|' read -r r live mode <<<"$entry"
+        git -C "$REPO" ls-files -- "$r" | while IFS= read -r f; do
+            skip "$f" && continue
+            if [ "$f" = "$r" ]; then printf '%s\t%s\n' "$f" "$live"
+            else printf '%s\t%s\n' "$f" "$live/${f#"$r"/}"; fi
+        done
+    done | awk -F'\t' '{ if ($1 ~ /\/qmldir$/) last = last $0 "\n"; else print } END { printf "%s", last }'
+}
+
+# file mới chỉ có trên máy, trong các thư mục "all"
+new_live_files() {
+    local entry r live mode p rel
+    for entry in "${MAP[@]}"; do
+        IFS='|' read -r r live mode <<<"$entry"
+        [ "$mode" = all ] && [ -d "$live" ] || continue
+        find "$live" -type f | while IFS= read -r p; do
+            rel="$r/${p#"$live"/}"
+            skip "$rel" && continue
+            [ -e "$REPO/$rel" ] || printf '%s\t%s\n' "$rel" "$p"
+        done
+    done
+}
+
+check() {
+    local rel live n=0
+    while IFS=$'\t' read -r rel live; do
+        if [ ! -e "$live" ]; then echo "  + $rel   (chưa có trên máy)"; n=$((n+1))
+        elif ! cmp -s "$REPO/$rel" "$live"; then echo "  M $rel"; n=$((n+1)); fi
+    done < <(tracked_pairs)
+    while IFS=$'\t' read -r rel live; do
+        echo "  ? $rel   (chỉ có trên máy)"; n=$((n+1))
+    done < <(new_live_files)
+    [ "$n" = 0 ] && echo "Máy này khớp với repo." || echo "$n file khác. (+ repo có máy chưa, M khác nội dung, ? máy có repo chưa)"
+}
+
+apply() {
+    echo "Kéo repo: $REPO"
+    if ! git -C "$REPO" pull --ff-only -q; then
+        echo "Không kéo được (repo trên máy có sửa chưa commit hoặc lệch nhánh). Xem: git -C $REPO status"
+        exit 1
+    fi
+    local bk="$HOME/.local/state/zone-c-sync/$(date +%Y%m%d-%H%M%S)"
+    local rel live n=0 hypr=0 units=0
+    while IFS=$'\t' read -r rel live; do
+        cmp -s "$REPO/$rel" "$live" 2>/dev/null && continue
+        if [ -e "$live" ]; then
+            mkdir -p "$(dirname "$bk/${live#"$HOME"/}")"
+            cp -a "$live" "$bk/${live#"$HOME"/}"
+        fi
+        mkdir -p "$(dirname "$live")"
+        cp --preserve=mode "$REPO/$rel" "$live"
+        echo "  ← $rel"
+        n=$((n+1))
+        case "$rel" in compositors/hyprland/*) hypr=1 ;; config/systemd/*) units=1 ;; esac
+    done < <(tracked_pairs)
+
+    # logo.json trong repo ghi @ZONEC@, máy cần đường dẫn thật
+    local zsrc="$HOME/.local/share/zone-c/src" wp lj
+    for lj in "$REPO"/src/assets/wallpapers/*.logo.json; do
+        [ -f "$lj" ] || continue
+        mkdir -p "$zsrc/assets/wallpapers"
+        sed "s|@ZONEC@|$zsrc|g" "$lj" > "$zsrc/assets/wallpapers/$(basename "$lj")"
+    done
+    wp=$(grep -s '^XDG_PICTURES_DIR' "$HOME/.config/user-dirs.dirs" | cut -d= -f2 | tr -d '"' | sed "s|\$HOME|$HOME|")
+    for lj in "${wp:-$HOME/Pictures}"/Wallpapers/*.logo.json; do
+        [ -f "$lj" ] && sed -i "s|@ZONEC@|$zsrc|g" "$lj"
+    done
+
+    if [ "$units" = 1 ]; then
+        systemctl --user daemon-reload
+        local u
+        for u in "$REPO"/config/systemd/user/*.service; do
+            grep -q '^\[Install\]' "$u" && systemctl --user enable --now "$(basename "$u")" 2>/dev/null || true
+        done
+    fi
+    if [ "$hypr" = 1 ] && command -v hyprctl >/dev/null && hyprctl version >/dev/null 2>&1; then
+        hyprctl reload >/dev/null
+        local err; err=$(hyprctl configerrors)
+        [ -n "$err" ] && echo "Hyprland báo lỗi config:" && echo "$err"
+    fi
+    if [ "$n" = 0 ]; then echo "Đã khớp với repo, không có gì để chép."
+    else echo "Đã chép $n file. File cũ backup ở: $bk"; fi
+}
+
+collect() {
+    local rel live n=0
+    while IFS=$'\t' read -r rel live; do
+        [ -e "$live" ] && ! cmp -s "$REPO/$rel" "$live" || continue
+        cp "$live" "$REPO/$rel"; echo "  → $rel"; n=$((n+1))
+    done < <(tracked_pairs)
+    while IFS=$'\t' read -r rel live; do
+        mkdir -p "$(dirname "$REPO/$rel")"
+        cp --preserve=mode "$live" "$REPO/$rel"; echo "  + $rel"; n=$((n+1))
+    done < <(new_live_files)
+    echo "Đã chép $n file vào repo."
+    git -C "$REPO" status --short
+}
+
+case "${1:-apply}" in
+    apply|pull) apply ;;
+    check|status|diff) check ;;
+    collect) collect ;;
+    push)
+        collect
+        git -C "$REPO" add -A
+        git -C "$REPO" diff --cached --quiet && { echo "Không có gì để đẩy."; exit 0; }
+        git -C "$REPO" commit -q -m "${2:-Sync from $(hostname)}"
+        git -C "$REPO" push -q
+        echo "Đã đẩy lên GitHub." ;;
+    -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) echo "Không hiểu '$1'. Xem: zone-c-sync help"; exit 1 ;;
+esac

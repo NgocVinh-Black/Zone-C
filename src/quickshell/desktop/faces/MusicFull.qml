@@ -5,6 +5,7 @@ import "../../frost"
 
 // Desktop music card (Main.dc.html): disc cover, track, visualiser bars, progress and transport.
 Glass {
+    color: Fz.glassDesk
     id: root
     implicitWidth: 380
     implicitHeight: col.implicitHeight + 36

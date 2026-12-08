@@ -5,6 +5,7 @@ import "../../frost"
 
 // "Đồng hồ kim": glass dial drawn like the editor tile (17/40 ring, hour and minute hands).
 Glass {
+    color: Fz.glassDesk
     id: root
     implicitWidth: 200
     implicitHeight: 200

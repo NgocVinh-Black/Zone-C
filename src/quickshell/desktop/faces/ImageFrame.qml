@@ -5,6 +5,7 @@ import "../../frost"
 
 // "Khung ảnh": a picture in a rounded glass frame; the path is kept in the widget data.
 Glass {
+    color: Fz.glassDesk
     id: root
     property string path: ""
     implicitWidth: 300

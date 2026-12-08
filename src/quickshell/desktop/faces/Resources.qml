@@ -4,6 +4,7 @@ import "../../frost"
 
 // "Tài nguyên" card of the Desktop artboard: CPU, RAM, disk, temperature rings.
 Glass {
+    color: Fz.glassDesk
     id: root
     implicitWidth: 348
     implicitHeight: 120

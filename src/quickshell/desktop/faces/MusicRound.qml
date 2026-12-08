@@ -5,6 +5,7 @@ import "../../frost"
 
 // "Nhạc · tròn" (Widgets artboard): round glass with the cover and the track name.
 Glass {
+    color: Fz.glassDesk
     id: root
     implicitWidth: 200
     implicitHeight: 200

@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""ram-guard – canh RAM, gần tràn thì kill theo danh sách ưu tiên do người dùng đặt.
+
+  ram-guard          chạy daemon (systemd user service gọi lệnh này)
+  ram-guard list     xem ngay: nếu phải kill bây giờ thì kill cái nào, theo thứ tự
+  ram-guard log      xem lịch sử đã kill
+  ram-guard test     gửi thử thông báo cảnh báo (không kill gì)
+
+Cấu hình: ~/.config/ram-guard/config  (tự nạp lại khi sửa, không cần restart)
+Log:      ~/.local/state/ram-guard/kills.log
+"""
+import os, re, sys, time, signal, threading, subprocess
+from pathlib import Path
+
+HOME = Path.home()
+CONF = HOME / ".config/ram-guard/config"
+LOG = HOME / ".local/state/ram-guard/kills.log"
+UID = os.getuid()
+ME = os.getpid()
+
+DEFAULT_CONF = r"""# ram-guard – sửa file này để quyết định kill cái gì. Lưu là có hiệu lực ngay.
+#
+# NGƯỠNG (MB)
+#   WARN_AVAIL_MB : RAM còn trống dưới mức này -> hiện thông báo có nút bấm để BẠN chọn kill
+#   KILL_AVAIL_MB : RAM còn trống dưới mức này VÀ swap trống < KILL_SWAP_FREE_MB -> TỰ kill
+#   PANIC_AVAIL_MB: dưới mức này thì tự kill luôn, bất kể swap
+#   MIN_SIZE_MB   : chỉ kill tiến trình to hơn mức này (tránh kill vặt)
+#   FALLBACK      : không khớp quy tắc nào thì: biggest = kill tiến trình to nhất (trừ [never]),
+#                   none = chỉ báo, không kill
+WARN_AVAIL_MB = 3000
+KILL_AVAIL_MB = 1200
+KILL_SWAP_FREE_MB = 2000
+PANIC_AVAIL_MB = 500
+MIN_SIZE_MB = 300
+FALLBACK = biggest
+
+# [kill]: THỨ TỰ ƯU TIÊN – dòng trên bị kill trước. Mỗi dòng: <tên hiển thị> = <regex khớp dòng lệnh>
+# Trong cùng một dòng, tiến trình nào to nhất bị kill trước.
+[kill]
+Next dev server   = next-server|next/dist/bin/next dev|next/dist/server/lib/start-server
+Jest/Vitest/PW    = jest|vitest|playwright/test/cli
+VS Code tsserver  = tsserver\.js|typescript/lib/tsserver
+Tab Chrome        = ^/opt/google/chrome/chrome --type=renderer(?!.*--top-chrome-webui)(?!.*--extension-process)
+Node dev khác     = node.*(vite|webpack|turbo|nodemon|tsx watch|pnpm dev)
+VS Code extension = ^/usr/share/code/code .*\.vscode/extensions/
+Slack/Viber       = /slack|[Vv]iber
+
+# [never]: KHÔNG BAO GIỜ kill (kể cả FALLBACK). Regex khớp dòng lệnh hoặc tên tiến trình.
+# Dùng ^...$ để khớp đúng tên tiến trình (đừng viết trơn "zone-c" – nó khớp cả /home/zone-c/...).
+[never]
+^(Hyprland|Xwayland|quickshell|qs|zone-c|zone-cd|hypridle|hyprlock)$
+^(pipewire|pipewire-pulse|wireplumber|systemd|dbus-daemon|dbus-broker|polkitd|gnome-keyring-d|xdg-desktop-por)
+^/opt/google/chrome/chrome(?!.*--type=)
+^/usr/share/code/code(?!.*--type=)(?!.*extensions)(?!.*tsserver)
+^(claude|ram-guard|sshd|kitty|foot|alacritty|wezterm|ghostty)$
+"""
+
+
+def ensure_conf():
+    if not CONF.exists():
+        CONF.parent.mkdir(parents=True, exist_ok=True)
+        CONF.write_text(DEFAULT_CONF)
+
+
+class Config:
+    def __init__(self):
+        self.mtime = None
+        self.load()
+
+    def load(self):
+        ensure_conf()
+        self.mtime = CONF.stat().st_mtime
+        v = {"WARN_AVAIL_MB": 3000, "KILL_AVAIL_MB": 1200, "KILL_SWAP_FREE_MB": 2000,
+             "PANIC_AVAIL_MB": 500, "MIN_SIZE_MB": 300, "FALLBACK": "biggest"}
+        rules, never, sec = [], [], None
+        for raw in CONF.read_text().splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line in ("[kill]", "[never]"):
+                sec = line
+                continue
+            try:
+                if sec is None and "=" in line:
+                    k, val = (s.strip() for s in line.split("=", 1))
+                    v[k] = val if k == "FALLBACK" else int(val)
+                elif sec == "[kill]" and "=" in line:
+                    name, rx = (s.strip() for s in line.split("=", 1))
+                    rules.append((name, re.compile(rx)))
+                elif sec == "[never]":
+                    never.append(re.compile(line))
+            except (ValueError, re.error) as e:
+                log_line(f"CONFIG LỖI ở dòng: {raw!r} ({e}) – bỏ qua dòng này")
+        self.v, self.rules, self.never = v, rules, never
+
+    def maybe_reload(self):
+        try:
+            if CONF.stat().st_mtime != self.mtime:
+                self.load()
+                log_line("đã nạp lại config")
+        except OSError:
+            pass
+
+
+def meminfo():
+    m = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, rest = line.split(":", 1)
+            m[k] = int(rest.split()[0]) // 1024  # MB
+    return m["MemAvailable"], m["SwapFree"], m["MemTotal"], m["SwapTotal"]
+
+
+def procs():
+    out = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        pid = int(d)
+        if pid == ME:
+            continue
+        try:
+            st = os.stat(f"/proc/{pid}")
+            if st.st_uid != UID:
+                continue
+            rss = swap = 0
+            comm = ""
+            with open(f"/proc/{pid}/status") as f:
+                for line in f:
+                    if line.startswith("Name:"):
+                        comm = line.split(None, 1)[1].strip()
+                    elif line.startswith("VmRSS:"):
+                        rss = int(line.split()[1])
+                    elif line.startswith("VmSwap:"):
+                        swap = int(line.split()[1])
+            if rss == 0:
+                continue  # kernel thread / zombie
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                cmd = f.read().replace(b"\0", b" ").decode(errors="replace").strip()
+            with open(f"/proc/{pid}/stat") as f:
+                start = f.read().rsplit(")", 1)[1].split()[19]
+            out.append({"pid": pid, "comm": comm, "cmd": cmd or comm,
+                        "mb": (rss + swap) // 1024, "start": start})
+        except (OSError, ValueError, IndexError):
+            continue
+    return out
+
+
+def ranked(cfg):
+    """Danh sách ứng viên theo đúng thứ tự sẽ kill."""
+    ps = [p for p in procs()
+          if not any(rx.search(p["cmd"]) or rx.search(p["comm"]) for rx in cfg.never)]
+    minmb = cfg.v["MIN_SIZE_MB"]
+    seen, out = set(), []
+    for name, rx in cfg.rules:
+        hits = sorted((p for p in ps if p["pid"] not in seen and p["mb"] >= minmb
+                       and (rx.search(p["cmd"]) or rx.search(p["comm"]))),
+                      key=lambda p: -p["mb"])
+        for p in hits:
+            seen.add(p["pid"])
+            out.append((name, p))
+    if cfg.v["FALLBACK"] == "biggest":
+        rest = sorted((p for p in ps if p["pid"] not in seen and p["mb"] >= minmb),
+                      key=lambda p: -p["mb"])
+        out += [("(fallback: to nhất)", p) for p in rest]
+    return out
+
+
+def log_line(msg):
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}"
+    with open(LOG, "a") as f:
+        f.write(line + "\n")
+    print(line, flush=True)
+
+
+def notify(title, body, urgency="normal", actions=None, wait=False):
+    args = ["notify-send", "-a", "ram-guard", "-u", urgency, "-i", "dialog-warning"]
+    for k, label in (actions or []):
+        args += ["-A", f"{k}={label}"]
+    if wait:
+        args.append("--wait")
+    args += [title, body]
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=None if wait else 10)
+        return r.stdout.strip()
+    except Exception:
+        return ""
+
+
+def short(cmd, n=70):
+    return cmd if len(cmd) <= n else cmd[:n - 1] + "…"
+
+
+def gb(mb):
+    return f"{mb / 1024:.1f}GB"
+
+
+def same_proc(p):
+    try:
+        with open(f"/proc/{p['pid']}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[19] == p["start"]
+    except OSError:
+        return False
+
+
+def kill(name, p, why):
+    if not same_proc(p):
+        return False
+    try:
+        os.kill(p["pid"], signal.SIGTERM)
+        for _ in range(50):  # đợi tối đa 5s cho thoát êm
+            time.sleep(0.1)
+            if not same_proc(p):
+                break
+        else:
+            os.kill(p["pid"], signal.SIGKILL)
+            why += ", SIGKILL"
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        log_line(f"KHÔNG kill được PID {p['pid']} (không có quyền)")
+        return False
+    avail = meminfo()[0]
+    log_line(f"KILL [{why}] {name}: PID {p['pid']} {p['comm']} {gb(p['mb'])} | {short(p['cmd'], 160)} "
+             f"| RAM trống sau: {gb(avail)}")
+    notify(f"ram-guard đã kill: {name}",
+           f"PID {p['pid']} · {p['comm']} · giải phóng ~{gb(p['mb'])}\n{short(p['cmd'])}\n"
+           f"Lý do: {why}. Xem lại: ram-guard log",
+           urgency="critical")
+    return True
+
+
+class Warner:
+    """Thông báo có nút bấm để người dùng tự chọn kill cái nào."""
+    def __init__(self):
+        self.busy = False
+        self.last = 0
+
+    def maybe(self, cfg, avail, swapfree):
+        if self.busy or time.time() - self.last < 90:
+            return
+        cands = ranked(cfg)[:3]
+        if not cands:
+            return
+        self.busy, self.last = True, time.time()
+        threading.Thread(target=self._run, args=(cands, avail, swapfree), daemon=True).start()
+
+    def _run(self, cands, avail, swapfree):
+        try:
+            acts = [(f"k{i}", f"Kill {n}: {p['comm']} ({gb(p['mb'])})") for i, (n, p) in enumerate(cands)]
+            body = (f"RAM trống còn {gb(avail)}, swap trống {gb(swapfree)}.\n"
+                    f"Nếu tiếp tục giảm, sẽ tự kill: {cands[0][0]} – {cands[0][1]['comm']} "
+                    f"({gb(cands[0][1]['mb'])}).\nBấm nút để kill ngay cái bạn chọn.")
+            choice = notify("RAM sắp đầy", body, "critical", acts, wait=True)
+            if choice.startswith("k") and choice[1:].isdigit():
+                n, p = cands[int(choice[1:])]
+                kill(n, p, "bạn chọn từ thông báo")
+        finally:
+            self.busy = False
+
+
+def daemon():
+    cfg = Config()
+    warner = Warner()
+    log_line(f"ram-guard chạy: cảnh báo <{cfg.v['WARN_AVAIL_MB']}MB, "
+             f"tự kill <{cfg.v['KILL_AVAIL_MB']}MB (swap trống <{cfg.v['KILL_SWAP_FREE_MB']}MB) "
+             f"hoặc <{cfg.v['PANIC_AVAIL_MB']}MB")
+    while True:
+        cfg.maybe_reload()
+        avail, swapfree, _, _ = meminfo()
+        v = cfg.v
+        panic = avail < v["PANIC_AVAIL_MB"]
+        crit = avail < v["KILL_AVAIL_MB"] and swapfree < v["KILL_SWAP_FREE_MB"]
+        if panic or crit:
+            why = (f"RAM trống {avail}MB < {v['PANIC_AVAIL_MB']}MB" if panic else
+                   f"RAM trống {avail}MB, swap trống {swapfree}MB")
+            cands = ranked(cfg)
+            if cands and kill(*cands[0], why):
+                time.sleep(3)  # cho kernel thu hồi bộ nhớ rồi mới đo lại
+                continue
+            if not cands:
+                log_line(f"NGUY HIỂM: {why} nhưng không có ứng viên nào được phép kill")
+                notify("RAM gần tràn – không có gì để kill",
+                       "Không tiến trình nào khớp [kill] (FALLBACK=none hoặc đều nằm trong [never]).",
+                       "critical")
+                time.sleep(30)
+                continue
+        elif avail < v["WARN_AVAIL_MB"]:
+            warner.maybe(cfg, avail, swapfree)
+        time.sleep(1 if avail < v["WARN_AVAIL_MB"] else 2)
+
+
+def cmd_list():
+    cfg = Config()
+    avail, swapfree, total, swaptotal = meminfo()
+    v = cfg.v
+    print(f"RAM trống {gb(avail)}/{gb(total)} · swap trống {gb(swapfree)}/{gb(swaptotal)}")
+    print(f"Ngưỡng: cảnh báo <{v['WARN_AVAIL_MB']}MB · tự kill <{v['KILL_AVAIL_MB']}MB khi swap trống "
+          f"<{v['KILL_SWAP_FREE_MB']}MB · kill ngay <{v['PANIC_AVAIL_MB']}MB · bỏ qua tiến trình <{v['MIN_SIZE_MB']}MB")
+    print(f"Config: {CONF}\n\nThứ tự sẽ kill nếu RAM tràn ngay bây giờ:")
+    for i, (n, p) in enumerate(ranked(cfg)[:20], 1):
+        print(f"{i:>3}. {gb(p['mb']):>6}  PID {p['pid']:<8} {n:<20} {short(p['cmd'], 80)}")
+
+
+def main():
+    a = sys.argv[1] if len(sys.argv) > 1 else "daemon"
+    if a == "daemon":
+        daemon()
+    elif a == "list":
+        cmd_list()
+    elif a == "log":
+        print(LOG.read_text() if LOG.exists() else "Chưa kill gì.")
+    elif a == "test":
+        cfg = Config()
+        w = Warner()
+        avail, swapfree, *_ = meminfo()
+        w.maybe(cfg, avail, swapfree)
+        time.sleep(1)
+        print("Đã gửi thông báo thử (bấm nút trên đó SẼ kill thật – bấm ✕ để đóng).")
+        while w.busy:
+            time.sleep(0.5)
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main()

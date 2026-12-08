@@ -1,0 +1,35 @@
+# ram-guard – sửa file này để quyết định kill cái gì. Lưu là có hiệu lực ngay.
+#
+# NGƯỠNG (MB)
+#   WARN_AVAIL_MB : RAM còn trống dưới mức này -> hiện thông báo có nút bấm để BẠN chọn kill
+#   KILL_AVAIL_MB : RAM còn trống dưới mức này VÀ swap trống < KILL_SWAP_FREE_MB -> TỰ kill
+#   PANIC_AVAIL_MB: dưới mức này thì tự kill luôn, bất kể swap
+#   MIN_SIZE_MB   : chỉ kill tiến trình to hơn mức này (tránh kill vặt)
+#   FALLBACK      : không khớp quy tắc nào thì: biggest = kill tiến trình to nhất (trừ [never]),
+#                   none = chỉ báo, không kill
+WARN_AVAIL_MB = 3000
+KILL_AVAIL_MB = 1200
+KILL_SWAP_FREE_MB = 2000
+PANIC_AVAIL_MB = 500
+MIN_SIZE_MB = 300
+FALLBACK = biggest
+
+# [kill]: THỨ TỰ ƯU TIÊN – dòng trên bị kill trước. Mỗi dòng: <tên hiển thị> = <regex khớp dòng lệnh>
+# Trong cùng một dòng, tiến trình nào to nhất bị kill trước.
+[kill]
+Next dev server   = next-server|next/dist/bin/next dev|next/dist/server/lib/start-server
+Jest/Vitest/PW    = jest|vitest|playwright/test/cli
+VS Code tsserver  = tsserver\.js|typescript/lib/tsserver
+Tab Chrome        = ^/opt/google/chrome/chrome --type=renderer(?!.*--top-chrome-webui)(?!.*--extension-process)
+Node dev khác     = node.*(vite|webpack|turbo|nodemon|tsx watch|pnpm dev)
+VS Code extension = ^/usr/share/code/code .*\.vscode/extensions/
+Slack/Viber       = /slack|[Vv]iber
+
+# [never]: KHÔNG BAO GIỜ kill (kể cả FALLBACK). Regex khớp dòng lệnh hoặc tên tiến trình.
+# Dùng ^...$ để khớp đúng tên tiến trình (đừng viết trơn "zone-c" – nó khớp cả /home/zone-c/...).
+[never]
+^(Hyprland|Xwayland|quickshell|qs|zone-c|zone-cd|hypridle|hyprlock)$
+^(pipewire|pipewire-pulse|wireplumber|systemd|dbus-daemon|dbus-broker|polkitd|gnome-keyring-d|xdg-desktop-por)
+^/opt/google/chrome/chrome(?!.*--type=)
+^/usr/share/code/code(?!.*--type=)(?!.*extensions)(?!.*tsserver)
+^(claude|ram-guard|sshd|kitty|foot|alacritty|wezterm|ghostty)$

@@ -4,6 +4,7 @@ import "../../frost"
 
 // "Visualizer · cava" (Widgets artboard): 40 accent bars on glass.
 Glass {
+    color: Fz.glassDesk
     id: root
     implicitWidth: 540
     implicitHeight: 100

@@ -1,7 +1,7 @@
 local mainMod = _G.mainMod or "SUPER"
 local terminal = _G.terminal or "kitty"
-local browser = "google-chrome-stable"
-local editor = "code"
+local browser = os.getenv("HOME") .. "/.local/bin/google-chrome-stable"
+local editor = os.getenv("HOME") .. "/.local/bin/code"
 local fileExplorer = "nautilus"
 local fn = require("config/functions")
 

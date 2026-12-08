@@ -146,6 +146,15 @@ hl.window_rule({
   center = true,
 })
 
+-- Papers (doc PDF) va cac app GNOME/libadwaita tu nho trang thai "phong to" roi xin maximize luc mo,
+-- nen de len het cac cua so khac. Bo qua yeu cau do de chung tile nhu app khac (SUPER+F van phong to duoc).
+hl.window_rule({
+  name  = "papers-no-maximize",
+  match = { class = "^(org.gnome.Papers)$" },
+
+  suppress_event = "maximize",
+})
+
 -- Cua so Picture-in-Picture cua Chrome/Firefox (YouTube...): noi tren cung, ghim theo moi workspace
 -- (pin = di theo man hinh dang dung), dat goc duoi phai, giu ty le khung video.
 hl.window_rule({

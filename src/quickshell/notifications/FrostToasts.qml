@@ -98,6 +98,8 @@ PanelWindow {
             readonly property string k: win.kind(model, n)
             // Alerts.dc.html cards: bat / usb / restart / hot
             readonly property string ak: k === "alert" ? String(n.hints["x-zone-c-alert"]) : ""
+            // x-zone-c-style hint: "" (default look) | "accent" (accent-tinted card) | "urgent" (red, pulsing edge)
+            readonly property string st: !ak && n && n.hints && n.hints["x-zone-c-style"] ? String(n.hints["x-zone-c-style"]) : ""
             readonly property bool hidden: win.dnd && model.urgency !== 2
             readonly property int timeout: {
                 if (model.urgency === 2) return 0;
@@ -125,6 +127,28 @@ PanelWindow {
                 color: d.ak === "bat" ? Fz.mantle : Fz.glass
                 borderColor: d.ak === "bat" ? Fz.redA(0.4) : (Fz.light ? Fz.glassEdge : Fz.line)
 
+                // style tint + edge (under the content)
+                Rectangle {
+                    visible: d.st !== ""
+                    z: -2
+                    anchors.fill: parent
+                    radius: card.radius
+                    color: d.st === "urgent" ? Fz.redA(0.13) : Fz.accA(0.11)
+                    border.width: d.st === "urgent" ? 2 : 1.5
+                    border.color: d.st === "urgent" ? Fz.red : Fz.accA(0.7)
+                    SequentialAnimation on opacity {
+                        running: d.st === "urgent" && d.visible; loops: Animation.Infinite
+                        NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+                        NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
+                    }
+                }
+                // left stripe
+                Rectangle {
+                    visible: d.st !== ""
+                    x: 0; y: 14; width: 4; height: card.height - 28; radius: 2
+                    color: d.st === "urgent" ? Fz.red : Fz.acc
+                }
+
                 Column {
                     id: body
                     x: d.ak ? 16 : 12; y: d.ak ? 16 : 12
@@ -136,21 +160,21 @@ PanelWindow {
                         spacing: 12
                         Rectangle {
                             width: d.ak ? 36 : 38; height: d.ak ? 36 : 38; radius: d.ak ? 11 : 12
-                            color: d.ak === "bat" ? Fz.redA(0.16) : d.ak === "hot" ? Fz.yellowA(0.14) : d.ak === "usb" ? Fz.fg(0.07) : (d.k === "weather" || d.ak === "restart") ? Fz.acc : Fz.s0
+                            color: d.st === "urgent" ? Fz.red : d.st === "accent" ? Fz.acc : d.ak === "bat" ? Fz.redA(0.16) : d.ak === "hot" ? Fz.yellowA(0.14) : d.ak === "usb" ? Fz.fg(0.07) : (d.k === "weather" || d.ak === "restart") ? Fz.acc : Fz.s0
                             anchors.verticalCenter: (d.k === "weather" || d.ak) ? parent.verticalCenter : undefined
                             FIcon {
                                 anchors.centerIn: parent
-                                name: d.ak ? "Alerts:a-" + d.ak : win.icon(d.model.appName)
+                                name: d.ak ? "Alerts:a-" + d.ak : d.st === "urgent" ? "p-clock" : d.st === "accent" ? "m-cal" : win.icon(d.model.appName)
                                 size: d.ak === "bat" ? 22 : 17
-                                color: d.ak === "bat" ? Fz.red : d.ak === "hot" ? Fz.yellow : (d.k === "weather" || d.ak === "restart") ? Fz.ink : Fz.acc
+                                color: d.st !== "" ? Fz.ink : d.ak === "bat" ? Fz.red : d.ak === "hot" ? Fz.yellow : (d.k === "weather" || d.ak === "restart") ? Fz.ink : Fz.acc
                             }
                         }
                         Column {
                             width: d.ak ? parent.width - 36 - 12 : parent.width - 38 - 26 - 24
                             spacing: d.k === "progress" ? 6 : 2
                             anchors.verticalCenter: (d.k === "weather" || d.ak) ? parent.verticalCenter : undefined
-                            FText { visible: d.k !== "weather" && !d.ak; width: parent.width; elide: Text.ElideRight; text: d.model.appName + " · " + win.ago(d.model.timestamp); color: Fz.sub; px: 11.5 }
-                            FText { width: parent.width; elide: Text.ElideRight; text: d.model.summary; px: d.ak && d.ak !== "hot" ? 14.5 : 14; weight: Font.DemiBold }
+                            FText { visible: d.k !== "weather" && !d.ak; width: parent.width; elide: Text.ElideRight; text: d.model.appName + " · " + win.ago(d.model.timestamp); color: d.st === "urgent" ? Fz.red : d.st === "accent" ? Fz.acc : Fz.sub; px: 11.5; weight: d.st ? Font.DemiBold : Font.Normal }
+                            FText { width: parent.width; elide: Text.ElideRight; text: d.model.summary; px: d.st === "urgent" ? 16.5 : d.st === "accent" ? 15 : d.ak && d.ak !== "hot" ? 14.5 : 14; weight: Font.DemiBold }
                             FText {
                                 visible: d.k !== "progress" && d.model.body !== ""
                                 width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight

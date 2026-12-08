@@ -11,6 +11,39 @@ Item {
     property date shown: new Date(DateTime.now.getFullYear(), DateTime.now.getMonth(), 1)
     property date selected: DateTime.now
     property bool adding: false
+    // event form (add + edit): editId "" = new event
+    property string editId: ""
+    property var confirmDel: null      // event waiting for "Xóa?" confirmation
+    property var fDays: []      // weekdays the event repeats on (0 = CN); [] = one-off
+    property string fStyle: ""
+    property date fDate: new Date()   // date of a one-off event (start date of a repeating one)
+    function dmy(d) { return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); }
+    function fromKey(k) { let p = String(k).split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+    function setFDate(d) { fDate = d; newDate.text = dmy(d); }
+    function shiftFDate(n) { let d = parseDmy(newDate.text) || fDate; setFDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
+    // "8/12", "08/12/2026", "8-12-26" → Date, or null
+    function parseDmy(t) {
+        let m = String(t).trim().match(/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?$/);
+        if (!m) return null;
+        let y = m[3] ? Number(m[3]) : fDate.getFullYear(); if (y < 100) y += 2000;
+        let d = new Date(y, Number(m[2]) - 1, Number(m[1]));
+        return d.getMonth() === Number(m[2]) - 1 ? d : null;
+    }
+    function openForm(e) {
+        confirmDel = null;
+        editId = e ? e.id : "";
+        newTime.text = e ? (e.time || "") : "";
+        newTitle.text = e ? e.title : "";
+        newNote.text = e ? (e.note || "") : "";
+        newRemind.text = e && e.remind ? String(e.remind) : "";
+        fDays = e ? Agenda.daysOf(e) : [];
+        fStyle = e ? (e.style || "") : "";
+        // repeating rows carry the shown day as `date`; edit the one-off date from the stored event
+        let src = e ? (Agenda.events.find(x => x.id === e.id) || e) : null;
+        setFDate(src ? fromKey(src.date) : root.selected);
+        adding = true;
+        (e ? newTitle : newTime).input.forceActiveFocus();
+    }
     readonly property int weekStart: Number(Config.getSetting("datetime.weekStart", 1)) === 0 ? 0 : 1
     readonly property var cells: {
         let first = new Date(shown.getFullYear(), shown.getMonth(), 1);
@@ -23,9 +56,10 @@ Item {
         while (out.length % 7 !== 0) out.push({ d: new Date(first.getFullYear(), first.getMonth() + 1, k++), mute: true });
         return out;
     }
+    function toggleDay(x) { let a = fDays.slice(), i = a.indexOf(x); if (i === -1) a.push(x); else a.splice(i, 1); fDays = a; }
     function same(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
-    function hasEvents(d) { let k = Agenda.key(d); return Agenda.events.some(e => e.date === k); }
-    readonly property var dayEvents: { let _ = Agenda.events.length; return Agenda.on(selected); }
+    function hasEvents(d) { let _ = Agenda.events; return Agenda.on(d).length > 0; }
+    readonly property var dayEvents: { let _ = Agenda.events; return Agenda.on(selected); }
     function isoWeek(d) {
         let t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
         let n = t.getUTCDay() || 7;
@@ -68,6 +102,7 @@ Item {
             }
             Grid {
                 id: grid
+                visible: !root.adding
                 columns: 7
                 columnSpacing: 3; rowSpacing: 3
                 readonly property real cw: (left.width - 18) / 7
@@ -105,8 +140,9 @@ Item {
             id: evCard
             x: 26
             width: 340
-            y: parent.height - 26 - height
+            y: root.adding ? 26 + 36 + 14 : parent.height - 26 - height
             height: evCol.implicitHeight + 24
+            Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             Column {
                 id: evCol
                 x: 14; y: 12
@@ -118,7 +154,7 @@ Item {
                            text: root.same(root.selected, DateTime.now) ? Fz.tr("Hôm nay · ") + root.selected.getDate() + "/" + (root.selected.getMonth() + 1)
                                                                        : Fz.tr("Ngày ") + root.selected.getDate() + "/" + (root.selected.getMonth() + 1) }
                     FIconBtn { anchors.right: parent.right; width: 28; height: 28; ghost: true; icon: "c-plus"; iconSize: 15; label: Fz.tr("Thêm sự kiện")
-                               onClicked: { root.adding = !root.adding; if (root.adding) newTime.input.forceActiveFocus(); } }
+                               onClicked: { if (root.adding && root.editId === "") root.adding = false; else root.openForm(null); } }
                 }
                 Repeater {
                     model: root.dayEvents
@@ -126,28 +162,138 @@ Item {
                         required property var modelData
                         spacing: 10
                         FText { width: 40; mono: true; text: modelData.time || "—"; px: 12; color: Fz.sub; anchors.verticalCenter: parent.verticalCenter }
-                        Rectangle { width: 3; height: 24; radius: 2; color: Fz.acc; anchors.verticalCenter: parent.verticalCenter }
-                        FText { width: evCol.width - 40 - 3 - 20 - 24; elide: Text.ElideRight; text: modelData.title; px: 13; anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle { width: 3; height: 24; radius: 2; anchors.verticalCenter: parent.verticalCenter
+                                    color: modelData.style === "urgent" ? Fz.red : root.editId === modelData.id && root.adding ? Fz.tx : Fz.acc }
+                        Item {
+                            width: evCol.width - 40 - 3 - 20 - 24 - (modelData.noteId ? 34 : 0)
+                            height: evInfo.implicitHeight
+                            anchors.verticalCenter: parent.verticalCenter
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openForm(modelData) }
+                          Column {
+                            id: evInfo
+                            width: parent.width
+                            FText { width: parent.width; elide: Text.ElideRight; text: modelData.title; px: 13 }
+                            FText { width: parent.width; elide: Text.ElideRight; px: 11; color: Fz.sub; visible: text !== ""
+                                    text: [modelData.noteId ? Fz.tr("Ghi chú") : "", Agenda.daysText(modelData), modelData.remind ? Fz.tr("Nhắc trước ") + modelData.remind + Fz.tr(" phút") : "", Agenda.detail(modelData)].filter(x => x).join(" · ") }
+                          }
+                        }
+                        // nhắc việc đặt từ ghi chú trên bar: mở ghi chú đó
+                        FIconBtn { visible: !!modelData.noteId; width: 24; height: 24; ghost: true; icon: "x-note"; iconSize: 13; iconColor: Fz.acc
+                                   label: Fz.tr("Mở ghi chú"); anchors.verticalCenter: parent.verticalCenter
+                                   onClicked: NoteState.show(modelData.noteId) }
                         FIconBtn { width: 24; height: 24; ghost: true; icon: "x"; iconSize: 12; label: Fz.tr("Xóa sự kiện"); anchors.verticalCenter: parent.verticalCenter
-                                   onClicked: Agenda.remove(modelData.id) }
+                                   onClicked: { root.adding = false; root.editId = ""; root.confirmDel = modelData; } }
+                    }
+                }
+                // delete confirmation
+                Rectangle {
+                    visible: root.confirmDel !== null
+                    width: parent.width; height: visible ? confCol.implicitHeight + 20 : 0
+                    radius: 12
+                    color: Fz.redA(0.10); border.width: 1; border.color: Fz.redA(0.45)
+                    Column {
+                        id: confCol
+                        x: 12; y: 10; width: parent.width - 24
+                        spacing: 8
+                        FText { width: parent.width; wrapMode: Text.Wrap; px: 13; weight: Font.DemiBold
+                                text: root.confirmDel ? Fz.tr("Xóa sự kiện \"") + root.confirmDel.title + "\"?" : "" }
+                        FText { width: parent.width; wrapMode: Text.Wrap; px: 12; color: Fz.sub
+                                visible: root.confirmDel !== null && Agenda.daysOf(root.confirmDel).length > 0
+                                text: Fz.tr("Sự kiện lặp lại: mọi ngày đều bị xóa.") }
+                        Row {
+                            spacing: 6
+                            FBtn { height: 30; fontSize: 12.5; padX: 12; kind: "danger"; text: Fz.tr("Xóa")
+                                   onClicked: { Agenda.remove(root.confirmDel.id); root.confirmDel = null; } }
+                            FBtn { height: 30; fontSize: 12.5; padX: 12; text: Fz.tr("Hủy"); onClicked: root.confirmDel = null }
+                        }
                     }
                 }
                 FText { visible: root.dayEvents.length === 0 && !root.adding; text: Fz.tr("Không có sự kiện."); px: 13; color: Fz.sub }
-                Row {
+                Column {
                     visible: root.adding
                     width: parent.width
                     spacing: 6
-                    FInput { id: newTime; width: 66; height: 34; fontSize: 13; placeholder: "10:30"; onAccepted: newTitle.input.forceActiveFocus() }
-                    FInput { id: newTitle; width: parent.width - 66 - 6 - 6 - saveBtn.width; height: 34; fontSize: 13; placeholder: Fz.tr("Tên sự kiện")
-                             onAccepted: saveBtn.clicked() }
-                    FBtn {
-                        id: saveBtn; height: 34; kind: "pri"; text: Fz.tr("Lưu")
-                        onClicked: {
-                            if (newTitle.text.trim() === "") return;
-                            let tm = newTime.text.trim().replace(/^(\d{1,2})[h.:]?(\d{2})?$/, (m, h, mm) => String(h).padStart(2, "0") + ":" + (mm || "00"));
-                            Agenda.add(Agenda.key(root.selected), tm, newTitle.text.trim(), "");
-                            newTime.text = ""; newTitle.text = ""; root.adding = false;
+                    Row {
+                        width: parent.width
+                        spacing: 6
+                        FInput { id: newTime; width: 66; height: 34; fontSize: 13; placeholder: "10:30"; onAccepted: newTitle.input.forceActiveFocus() }
+                        FInput { id: newTitle; width: parent.width - 66 - 6; height: 34; fontSize: 13; placeholder: Fz.tr("Tên sự kiện")
+                                 onAccepted: saveBtn.clicked() }
+                    }
+                    FInput { id: newNote; width: parent.width; height: 34; fontSize: 13; placeholder: Fz.tr("Ghi chú"); onAccepted: saveBtn.clicked() }
+                    // repeat: presets + weekday chips
+                    Row {
+                        spacing: 6
+                        FBtn { height: 30; fontSize: 12; padX: 10; kind: root.fDays.length === 0 ? "pri" : ""; text: Fz.tr("Một lần"); onClicked: root.fDays = [] }
+                        FBtn { height: 30; fontSize: 12; padX: 10; kind: root.fDays.length === 7 ? "pri" : ""; text: Fz.tr("Hằng ngày"); onClicked: root.fDays = [0, 1, 2, 3, 4, 5, 6] }
+                    }
+                    // date picker for a one-off event
+                    Row {
+                        visible: root.fDays.length === 0
+                        spacing: 6
+                        FIconBtn { width: 30; height: 30; icon: "c-l"; iconSize: 13; label: Fz.tr("Ngày trước"); onClicked: root.shiftFDate(-1) }
+                        FInput { id: newDate; width: 110; height: 30; fontSize: 12.5; placeholder: "dd/mm/yyyy"
+                                 onAccepted: { let d = root.parseDmy(text); if (d) root.setFDate(d); } }
+                        FIconBtn { width: 30; height: 30; icon: "c-r"; iconSize: 13; label: Fz.tr("Ngày sau"); onClicked: root.shiftFDate(1) }
+                        FText { anchors.verticalCenter: parent.verticalCenter; px: 12; color: Fz.sub
+                                text: { let d = root.parseDmy(newDate.text); return d ? root.dayNames[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]] : Fz.tr("Sai ngày"); } }
+                    }
+                    Row {
+                        visible: root.fDays.length > 0
+                        spacing: 4
+                        Repeater {
+                            model: [1, 2, 3, 4, 5, 6, 0]
+                            delegate: Rectangle {
+                                required property int modelData
+                                readonly property bool on: root.fDays.indexOf(modelData) !== -1
+                                width: (evCol.width - 6 * 4) / 7; height: 30; radius: 9
+                                color: on ? Fz.acc : Fz.fg(0.06)
+                                border.width: 1; border.color: on ? Fz.acc : Fz.line
+                                FText { anchors.centerIn: parent; px: 12; weight: Font.DemiBold; color: parent.on ? Fz.ink : Fz.sub
+                                        text: root.dayNames[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][modelData]] }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleDay(modelData) }
+                            }
                         }
+                    }
+                    Row {
+                        spacing: 6
+                        FText { text: Fz.tr("Nhắc trước"); px: 12; color: Fz.sub; anchors.verticalCenter: parent.verticalCenter }
+                        FInput { id: newRemind; width: 46; height: 30; fontSize: 12; placeholder: "0"; onAccepted: saveBtn.clicked() }
+                        FText { text: Fz.tr("phút"); px: 12; color: Fz.sub; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    Row {
+                        spacing: 6
+                        Repeater {
+                            model: [["", Fz.tr("Thông báo thường")], ["accent", Fz.tr("Nổi bật")], ["urgent", Fz.tr("Khẩn")]]
+                            delegate: FBtn { required property var modelData; height: 30; fontSize: 12; padX: 10
+                                             kind: root.fStyle === modelData[0] ? (modelData[0] === "urgent" ? "danger" : "pri") : ""
+                                             text: modelData[1]; onClicked: root.fStyle = modelData[0] }
+                        }
+                    }
+                    Row {
+                        spacing: 6
+                        FBtn {
+                            id: saveBtn; height: 32; kind: "pri"; text: Fz.tr("Lưu")
+                            onClicked: {
+                                // Vietnamese IME (fcitx) keeps the word being typed as preedit, outside `text`:
+                                // commit it first, and still read any leftover preedit
+                                Qt.inputMethod.commit();
+                                let val = fi => (fi.input.text + (fi.input.preeditText || "")).trim();
+                                let title = val(newTitle), note = val(newNote);
+                                if (title === "") return;
+                                let oneDate = root.parseDmy(val(newDate));
+                                if (root.fDays.length === 0 && !oneDate) { newDate.input.forceActiveFocus(); return; }
+                                let src0 = root.editId ? Agenda.events.find(x => x.id === root.editId) : null;
+                                let tm = val(newTime).replace(/^(\d{1,2})[h.:]?(\d{2})?$/, (m, h, mm) => String(h).padStart(2, "0") + ":" + (mm || "00"));
+                                let f = { time: tm, title: title, note: note,
+                                          repeat: "", days: root.fDays.slice(),
+                                          date: root.fDays.length ? (src0 ? src0.date : Agenda.key(root.selected)) : Agenda.key(oneDate), remind: Math.max(0, parseInt(val(newRemind)) || 0), style: root.fStyle };
+                                if (root.editId) Agenda.update(root.editId, f);
+                                else { Agenda.add(Agenda.key(root.selected), tm, f.title, f.note); Agenda.update(Agenda.events[Agenda.events.length - 1].id, f); }
+                                root.adding = false; root.editId = "";
+                            }
+                        }
+                        FBtn { height: 32; text: Fz.tr("Hủy"); onClicked: { root.adding = false; root.editId = ""; } }
                     }
                 }
             }

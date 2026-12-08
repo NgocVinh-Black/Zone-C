@@ -340,6 +340,7 @@ Variants {
                     readonly property var info: win.types[modelData.type] || null
                     readonly property bool sel: win.editing && win.selectedId === modelData.id
                     readonly property real sc: modelData.scale || 1
+                    readonly property var desk: win     // lets a face commit its own size/position (faces/Today.qml)
                     width: face.item ? face.item.implicitWidth * sc : 0
                     height: face.item ? face.item.implicitHeight * sc : 0
                     x: modelData.ax === "r" ? win.width - Fz.px(modelData.x) - width : Fz.px(modelData.x)

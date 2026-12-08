@@ -31,6 +31,7 @@ WifiDialog 1.0 network/WifiDialog.qml
 FrostOverview 1.0 overview/FrostOverview.qml
 FrostTray 1.0 tray/FrostTray.qml
 FrostEmoji 1.0 emoji/FrostEmoji.qml
+FrostNotes 1.0 notes/FrostNotes.qml
 FrostPower 1.0 power/FrostPower.qml
 FrostFiles 1.0 apps/FrostFiles.qml
 FrostTaskManager 1.0 apps/FrostTaskManager.qml
@@ -53,6 +54,7 @@ singleton NotificationManager 1.0 notifications/NotificationManager.qml
 singleton BtAgent 1.0 network/BtAgent.qml
 
 singleton NetState 1.0 singletons/system/NetState.qml
+singleton NoteState 1.0 singletons/system/NoteState.qml
 singleton BtPower 1.0 singletons/system/BtPower.qml
 singleton Audio 1.0 singletons/audio/Audio.qml
 singleton Cava 1.0 singletons/audio/Cava.qml
