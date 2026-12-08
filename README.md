@@ -181,3 +181,18 @@ Lưu ý:
 - Không đồng bộ: chỉnh trong `/etc` (zram, sysctl), config `foot`/`fastfetch` (theme tự sinh), cài đặt riêng của máy
   (`~/.config/zone-c/settings.json`). Ghi chú và lịch đồng bộ qua Notion, không qua repo.
 - Repo thêm gói mới (pacman/AUR) thì `zone-c-sync` không tự cài; chạy lại `install.sh` hoặc cài tay.
+- File đang sửa trên máy mà chưa đẩy thì `zone-c-sync` giữ lại và báo `! giữ ...`; muốn bỏ sửa, lấy bản repo: `zone-c-sync --force`.
+
+### Ghi chú và lịch qua Notion
+
+Ghi chú (icon cạnh đồng hồ) và lịch đồng bộ với Notion bằng service `zone-c-notion`, nên xem/sửa được trên mọi máy,
+cả web và điện thoại. Mỗi máy cần file `~/.config/zone-c/notion.env` (quyền 600, không đưa vào repo):
+
+```
+NOTION_TOKEN=ntn_...            # khoá integration, notion.so/my-integrations
+NOTION_NOTES_DS=...             # data source id database "Ghi chú"
+NOTION_EVENTS_DS=...            # data source id database "Lịch"
+```
+
+Chép nguyên file này từ máy đang chạy sang máy mới, rồi `systemctl --user restart zone-c-notion`.
+Kiểm tra: `zone-c-notion check`.

@@ -1,0 +1,14 @@
+[Unit]
+Description=Zone-C: đồng bộ ghi chú + lịch với Notion
+After=graphical-session.target network-online.target
+
+[Service]
+# chỉ chạy khi máy đã có khoá Notion (~/.config/zone-c/notion.env, xem: zone-c-notion help)
+ExecCondition=/bin/sh -c 'grep -q "^NOTION_TOKEN=..*" "$HOME/.config/zone-c/notion.env"'
+ExecStart=%h/.local/bin/zone-c-notion
+Restart=on-failure
+RestartSec=60
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

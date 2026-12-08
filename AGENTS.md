@@ -32,7 +32,12 @@ Repo là nguồn gốc; file thật trên máy được chép ra từ đây. S�
 
 Repo **công khai**. Không commit: `~/.local/state/zone-c/` (ghi chú `notes.json`, lịch `calendar/events.json`…),
 `~/.config/zone-c/settings.json` của máy, khoá API (`~/.config/zone-c/notion.env`), mật khẩu, email.
-Ghi chú và lịch đồng bộ giữa các máy qua Notion (trang "Zone-C", 2 database "Ghi chú" và "Lịch"), không qua git.
+Ghi chú và lịch đồng bộ giữa các máy qua Notion (trang "Zone-C", 2 database "Ghi chú" và "Lịch"), không qua git:
+- `config/local-bin/zone-c-notion` + `config/systemd/user/zone-c-notion.service`: chạy nền, đồng bộ hai chiều giữa
+  `notes.json` / `calendar/events.json` và Notion (so 3 bên: file máy, Notion, lần đồng bộ trước ở `notion-sync.json`).
+  Shell vẫn chỉ đọc/ghi file trên máy; `NoteState` và `Agenda` theo dõi file (`watchChanges`) nên tự nhận bản kéo về.
+- Đổi định dạng `notes.json` / `events.json` thì sửa cả `zone-c-notion` (hàm `ev_fields`, `ev_from_page`, `ev_props`).
+- Thử: `zone-c-notion check`, `zone-c-notion sync`, log: `journalctl --user -u zone-c-notion -f`.
 
 ## Hyprland (Lua, không phải hyprland.conf)
 

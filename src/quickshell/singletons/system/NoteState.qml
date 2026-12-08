@@ -13,6 +13,7 @@ Singleton {
     property string currentId: ""
     readonly property var current: notes.find(n => n.id === currentId) || null
     property bool loaded: false
+    signal externalChange()         // ghi chú bị đổi từ máy khác / Notion
 
     function title(n) {
         let l = String(n.text || "").split("\n").find(x => x.trim() !== "");
@@ -46,8 +47,20 @@ Singleton {
         id: file
         path: (Quickshell.env("QS_STATE_DIR") || (Quickshell.env("HOME") + "/.local/state/zone-c")) + "/notes.json"
         printErrors: false
+        // file đổi từ bên ngoài (zone-c-notion kéo từ Notion về): nạp lại
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
-            try { let a = JSON.parse(text()); root.notes = Array.isArray(a) ? a : []; } catch (e) { root.notes = []; }
+            let a;
+            try { a = JSON.parse(text()); } catch (e) { a = null; }
+            if (!root.loaded) {
+                root.notes = Array.isArray(a) ? a : [];
+            } else {
+                // file đang ghi dở / đang có chữ chưa lưu / chính mình vừa ghi: giữ nguyên
+                if (!Array.isArray(a) || saveTimer.running || JSON.stringify(a) === JSON.stringify(root.notes)) return;
+                root.notes = a;
+                root.externalChange();
+            }
             if (!root.notes.find(n => n.id === root.currentId)) root.currentId = root.notes.length ? root.notes[0].id : "";
             root.loaded = true;
         }

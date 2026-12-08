@@ -107,6 +107,14 @@ PanelWindow {
             if (NoteState.pinned) editor.forceActiveFocus(); else editor.focus = false;
         }
         function onCurrentIdChanged() { editor.syncFrom(); }
+        // sửa từ Notion / máy khác: cập nhật chữ trong ô soạn, giữ vị trí con trỏ
+        function onExternalChange() {
+            let t = NoteState.current ? NoteState.current.text : "";
+            if (editor.text === t) return;
+            let c = editor.cursorPosition;
+            editor.syncing = true; editor.text = t; editor.syncing = false;
+            editor.cursorPosition = Math.min(c, t.length);
+        }
         function onPinnedChanged() { if (NoteState.pinned && NoteState.open) editor.forceActiveFocus(); }
     }
 

@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+"""zone-c-notion – đồng bộ ghi chú + lịch của Zone-C với Notion (hai chiều).
+
+  zone-c-notion            chạy nền (systemd user: zone-c-notion.service)
+  zone-c-notion sync       đồng bộ một lần rồi thoát
+  zone-c-notion check      thử khoá và quyền đọc 2 database
+
+Shell vẫn đọc/ghi file trên máy (mở nhanh, mất mạng vẫn xem được):
+  ~/.local/state/zone-c/notes.json            ghi chú
+  ~/.local/state/zone-c/calendar/events.json  lịch
+Script này so file đó, Notion và lần đồng bộ trước: bên nào sửa thì bên kia nhận theo.
+Hai bên cùng sửa một mục: ghi chú lấy bản sửa sau cùng, sự kiện lịch lấy bản trên máy.
+
+Cấu hình ~/.config/zone-c/notion.env (chmod 600, KHÔNG đưa vào repo):
+  NOTION_TOKEN=ntn_...
+  NOTION_NOTES_DS=<data source id của database "Ghi chú">
+  NOTION_EVENTS_DS=<data source id của database "Lịch">
+"""
+import json, os, re, sys, time, urllib.request, urllib.error
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+ENV = HOME / ".config/zone-c/notion.env"
+STATE = Path(os.environ.get("QS_STATE_DIR") or HOME / ".local/state/zone-c")
+NOTES = STATE / "notes.json"
+EVENTS = STATE / "calendar/events.json"
+BASE = STATE / "notion-sync.json"
+API = "https://api.notion.com/v1"
+VERSION = "2025-09-03"
+
+DAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
+STYLE_TO = {"": "Thường", "accent": "Nổi bật", "urgent": "Khẩn"}
+STYLE_FROM = {v: k for k, v in STYLE_TO.items()}
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def load_env():
+    cfg = {}
+    if ENV.exists():
+        for line in ENV.read_text().splitlines():
+            m = re.match(r"\s*([A-Z_]+)\s*=\s*(.*?)\s*$", line)
+            if m and not line.lstrip().startswith("#"):
+                cfg[m.group(1)] = m.group(2).strip("'\"")
+    for k in ("NOTION_TOKEN", "NOTION_NOTES_DS", "NOTION_EVENTS_DS"):
+        if not cfg.get(k):
+            sys.exit(f"Thiếu {k} trong {ENV}")
+    return cfg
+
+
+class Notion:
+    def __init__(self, token):
+        self.token = token
+
+    def req(self, method, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        for attempt in range(5):
+            r = urllib.request.Request(API + path, data=data, method=method, headers={
+                "Authorization": "Bearer " + self.token,
+                "Notion-Version": VERSION,
+                "Content-Type": "application/json",
+            })
+            try:
+                with urllib.request.urlopen(r, timeout=30) as resp:
+                    return json.loads(resp.read() or b"{}")
+            except urllib.error.HTTPError as e:
+                msg = e.read().decode(errors="replace")
+                if e.code in (429, 502, 503, 504) and attempt < 4:
+                    time.sleep(float(e.headers.get("Retry-After") or 1 + attempt * 2))
+                    continue
+                raise RuntimeError(f"Notion {method} {path}: {e.code} {msg[:300]}")
+        raise RuntimeError("Notion: hết lượt thử lại")
+
+    def query(self, ds):
+        out, cur = [], None
+        while True:
+            body = {"page_size": 100}
+            if cur:
+                body["start_cursor"] = cur
+            r = self.req("POST", f"/data_sources/{ds}/query", body)
+            out += [p for p in r.get("results", []) if not p.get("in_trash") and not p.get("archived")]
+            if not r.get("has_more"):
+                return out
+            cur = r.get("next_cursor")
+
+    def children(self, block):
+        out, cur = [], None
+        while True:
+            q = f"/blocks/{block}/children?page_size=100" + (f"&start_cursor={cur}" if cur else "")
+            r = self.req("GET", q)
+            out += r.get("results", [])
+            if not r.get("has_more"):
+                return out
+            cur = r.get("next_cursor")
+
+    def set_body(self, page, blocks):
+        for b in self.children(page):
+            self.req("DELETE", f"/blocks/{b['id']}")
+        for i in range(0, len(blocks), 100):
+            self.req("PATCH", f"/blocks/{page}/children", {"children": blocks[i:i + 100]})
+
+    def create(self, ds, props, blocks=None):
+        body = {"parent": {"type": "data_source_id", "data_source_id": ds}, "properties": props}
+        if blocks:
+            body["children"] = blocks[:100]
+        p = self.req("POST", "/pages", body)
+        for i in range(100, len(blocks or []), 100):
+            self.req("PATCH", f"/blocks/{p['id']}/children", {"children": blocks[i:i + 100]})
+        return p
+
+    def update(self, page, props):
+        return self.req("PATCH", f"/pages/{page}", {"properties": props})
+
+    def trash(self, page):
+        try:
+            self.req("PATCH", f"/pages/{page}", {"in_trash": True})
+        except RuntimeError:
+            self.req("PATCH", f"/pages/{page}", {"archived": True})
+
+    def edited(self, page):
+        return self.req("GET", f"/pages/{page}").get("last_edited_time", "")
+
+
+# ---------- chuyển đổi ----------
+
+def rt(s):
+    s = s or ""
+    return [{"type": "text", "text": {"content": s[i:i + 2000]}} for i in range(0, len(s), 2000)] or []
+
+
+def plain(arr):
+    return "".join(x.get("plain_text", "") for x in arr or [])
+
+
+def prop_text(p, name):
+    v = p["properties"].get(name) or {}
+    return plain(v.get("title") if v.get("type") == "title" else v.get("rich_text"))
+
+
+def text_to_blocks(text):
+    out = []
+    for line in text.split("\n"):
+        if line[:2] in ("☐ ", "☑ "):
+            out.append({"type": "to_do", "to_do": {"rich_text": rt(line[2:]), "checked": line[0] == "☑"}})
+        elif line[:2] in ("• ", "- "):
+            out.append({"type": "bulleted_list_item", "bulleted_list_item": {"rich_text": rt(line[2:])}})
+        elif len(line.strip()) >= 3 and line == line.upper() and re.search(r"[^\W\d_]", line):
+            out.append({"type": "heading_3", "heading_3": {"rich_text": rt(line)}})
+        else:
+            out.append({"type": "paragraph", "paragraph": {"rich_text": rt(line)}})
+    while out and out[-1]["type"] == "paragraph" and not out[-1]["paragraph"]["rich_text"]:
+        out.pop()
+    return out
+
+
+def blocks_to_text(blocks):
+    lines, num = [], 0
+    for b in blocks:
+        t = b.get("type")
+        body = b.get(t) or {}
+        s = plain(body.get("rich_text"))
+        num = num + 1 if t == "numbered_list_item" else 0
+        if t == "to_do":
+            lines.append(("☑ " if body.get("checked") else "☐ ") + s)
+        elif t == "bulleted_list_item":
+            lines.append("• " + s)
+        elif t == "numbered_list_item":
+            lines.append(f"{num}. " + s)
+        elif t == "divider":
+            lines.append("---")
+        elif "rich_text" in body:
+            lines.append(s)
+    return "\n".join(lines)
+
+
+def ms(iso):
+    try:
+        return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() * 1000)
+    except (ValueError, AttributeError):
+        return 0
+
+
+def split_note(text):
+    lines = text.split("\n")
+    i = next((k for k, l in enumerate(lines) if l.strip()), None)
+    if i is None:
+        return "", ""
+    return lines[i].strip(), "\n".join(lines[i + 1:])
+
+
+def remote_form(text):
+    """Chữ của ghi chú sau khi qua Notion (dòng đầu = tên, phần còn lại thành block rồi đọc lại)."""
+    title, body = split_note(text)
+    b = blocks_to_text(text_to_blocks(body))
+    return title + ("\n" + b if b else "")
+
+
+def ev_fields(e):
+    return {
+        "title": e.get("title") or "",
+        "date": e.get("date") or "",
+        "time": e.get("time") or "",
+        "days": sorted(int(d) for d in (e.get("days") or [])),
+        "remind": int(e.get("remind") or 0),
+        "atTime": bool(e.get("atTime")),
+        "style": e.get("style") or "",
+        "note": e.get("note") or "",
+        "noteId": e.get("noteId") or "",
+    }
+
+
+def ev_from_page(p, note_ids):
+    pr = p["properties"]
+    d = (pr.get("Ngày") or {}).get("date") or {}
+    start = d.get("start") or ""
+    date, tm = start[:10], ""
+    if "T" in start:
+        dt = datetime.fromisoformat(start.replace("Z", "+00:00")).astimezone()
+        date, tm = dt.strftime("%Y-%m-%d"), dt.strftime("%H:%M")
+    rel = [r["id"].replace("-", "") for r in (pr.get("Ghi chú") or {}).get("relation", [])]
+    return {
+        "title": prop_text(p, "Tên"),
+        "date": date,
+        "time": tm,
+        "days": sorted(DAYS.index(o["name"]) for o in (pr.get("Lặp") or {}).get("multi_select", []) if o["name"] in DAYS),
+        "remind": int((pr.get("Nhắc trước") or {}).get("number") or 0),
+        "atTime": bool((pr.get("Báo đúng giờ") or {}).get("checkbox")),
+        "style": STYLE_FROM.get(((pr.get("Kiểu") or {}).get("select") or {}).get("name", ""), ""),
+        "note": prop_text(p, "Mô tả"),
+        "noteId": next((nid for nid, pid in note_ids.items() if pid.replace("-", "") in rel), ""),
+    }
+
+
+def ev_props(f, zid, note_pages):
+    if f["date"]:
+        if f["time"]:
+            off = datetime.now().astimezone().strftime("%z")
+            date = {"start": f"{f['date']}T{f['time']}:00{off[:3]}:{off[3:]}"}
+        else:
+            date = {"start": f["date"]}
+    else:
+        date = None
+    rel = [{"id": note_pages[f["noteId"]]}] if f["noteId"] in note_pages else []
+    return {
+        "Tên": {"title": rt(f["title"])},
+        "ZC ID": {"rich_text": rt(zid)},
+        "Ngày": {"date": date},
+        "Lặp": {"multi_select": [{"name": DAYS[d]} for d in f["days"] if 0 <= d < 7]},
+        "Nhắc trước": {"number": f["remind"]},
+        "Báo đúng giờ": {"checkbox": f["atTime"]},
+        "Kiểu": {"select": {"name": STYLE_TO.get(f["style"], "Thường")}},
+        "Mô tả": {"rich_text": rt(f["note"])},
+        "Ghi chú": {"relation": rel},
+    }
+
+
+# ---------- file trên máy ----------
+
+def read_json(path, default):
+    try:
+        return json.loads(path.read_text()), path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return default, 0
+    except ValueError:
+        return None, None  # shell đang ghi dở: bỏ lượt này
+
+
+def write_json(path, data, mtime, indent=None):
+    # shell vừa ghi trong lúc mình đang đồng bộ thì thôi, lượt sau làm lại
+    now = path.stat().st_mtime_ns if path.exists() else 0
+    if now != mtime:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".notion-tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=indent))
+    os.replace(tmp, path)
+    return True
+
+
+# ---------- đồng bộ ----------
+
+def sync(n, cfg):
+    base = read_json(BASE, {})[0] or {}
+    bn, be = base.get("notes", {}), base.get("events", {})
+
+    # ===== ghi chú =====
+    local_notes, nm = read_json(NOTES, [])
+    if local_notes is None:
+        return False
+    L = {x["id"]: x for x in local_notes if x.get("id")}
+    R = {}
+    for p in n.query(cfg["NOTION_NOTES_DS"]):
+        zid = prop_text(p, "ZC ID").strip()
+        if not zid:
+            zid = "n" + p["id"].replace("-", "")[:12]
+            n.update(p["id"], {"ZC ID": {"rich_text": rt(zid)}})
+        b = bn.get(zid) or {}
+        ed = p.get("last_edited_time", "")
+        fresh = time.time() * 1000 - ms(ed) < 120000  # last_edited_time tròn phút: mới sửa thì đọc lại cho chắc
+        if b.get("page") == p["id"] and b.get("edited") == ed and not fresh and "rtext" in b:
+            text = b["rtext"]
+        else:
+            title = prop_text(p, "Tên")
+            body = blocks_to_text(n.children(p["id"]))
+            text = title + ("\n" + body if body else "")
+        R[zid] = {"page": p["id"], "edited": ed, "text": text}  # text = dạng đọc từ Notion
+
+    new_local, new_bn, changed_local = dict(L), {}, False
+    for zid in set(L) | set(R) | set(bn):
+        l, r, b = L.get(zid), R.get(zid), bn.get(zid)
+        lt = l["text"] if l else None
+        rtx = r["text"] if r else None
+        if l is not None and r is not None and (lt == rtx or remote_form(lt) == rtx):
+            new_bn[zid] = dict(r, text=lt, rtext=rtx)
+            continue
+        if l is None and r is None:
+            continue
+        if b is None:
+            take = "local" if l else "remote"
+        else:
+            lc, rc = lt != b.get("text"), rtx != b.get("rtext")
+            if lc and not rc:
+                take = "local"
+            elif rc and not lc:
+                take = "remote"
+            elif l is None:
+                take = "remote"
+            elif r is None:
+                take = "local"
+            else:
+                take = "local" if (l.get("t") or 0) >= ms(r["edited"]) else "remote"
+
+        if take == "local":
+            if l is None:  # xoá trên máy
+                n.trash(r["page"])
+                log("Notion: xoá ghi chú", zid)
+                continue
+            if not lt.strip():  # tờ trắng chưa viết gì: không đẩy lên
+                continue
+            title, body = split_note(lt)
+            blocks = text_to_blocks(body)
+            if r:
+                n.update(r["page"], {"Tên": {"title": rt(title)}})
+                n.set_body(r["page"], blocks)
+                page = r["page"]
+            else:
+                page = n.create(cfg["NOTION_NOTES_DS"], {"Tên": {"title": rt(title)}, "ZC ID": {"rich_text": rt(zid)}}, blocks)["id"]
+            new_bn[zid] = {"page": page, "edited": n.edited(page), "text": lt, "rtext": remote_form(lt)}
+            log("Notion ← ghi chú", zid)
+        else:
+            if r is None:  # xoá trên Notion
+                new_local.pop(zid, None)
+            else:
+                new_local[zid] = {"id": zid, "text": rtx, "t": ms(r["edited"]) or int(time.time() * 1000)}
+                new_bn[zid] = dict(r, text=rtx, rtext=rtx)
+            changed_local = True
+            log("máy ← ghi chú", zid)
+
+    if changed_local:
+        arr = sorted(new_local.values(), key=lambda x: -(x.get("t") or 0))
+        if not write_json(NOTES, arr, nm, indent=1):
+            return False
+
+    note_pages = {k: v["page"] for k, v in new_bn.items()}
+
+    # ===== lịch =====
+    local_ev, em = read_json(EVENTS, [])
+    if local_ev is None:
+        return False
+    LE = {e["id"]: e for e in local_ev if e.get("id")}
+    RE = {}
+    for p in n.query(cfg["NOTION_EVENTS_DS"]):
+        zid = prop_text(p, "ZC ID").strip()
+        if not zid:
+            zid = "e" + p["id"].replace("-", "")[:12]
+            n.update(p["id"], {"ZC ID": {"rich_text": rt(zid)}})
+        RE[zid] = {"page": p["id"], "f": ev_from_page(p, note_pages)}
+
+    new_ev, new_be, changed_ev = dict(LE), {}, False
+    for zid in set(LE) | set(RE) | set(be):
+        l = ev_fields(LE[zid]) if zid in LE else None
+        r = RE.get(zid)
+        rf = r["f"] if r else None
+        b = (be.get(zid) or {}).get("f")
+        if l == rf:
+            if r:
+                new_be[zid] = r
+            continue
+        if b is None:
+            take = "local" if l else "remote"
+        else:
+            lc, rc = l != b, rf != b
+            if rc and not lc:
+                take = "remote"
+            elif lc and not rc:
+                take = "local"
+            else:  # cả hai cùng sửa: xoá thua sửa, còn lại máy này thắng
+                take = "remote" if l is None else "local"
+
+        if take == "local":
+            if l is None:
+                if r:
+                    n.trash(r["page"])
+                    log("Notion: xoá sự kiện", zid)
+                continue
+            props = ev_props(l, zid, note_pages)
+            page = n.update(r["page"], props)["id"] if r else n.create(cfg["NOTION_EVENTS_DS"], props)["id"]
+            new_be[zid] = {"page": page, "f": l}
+            log("Notion ← sự kiện", zid)
+        else:
+            if rf is None:
+                new_ev.pop(zid, None)
+            else:
+                e = dict(LE.get(zid) or {"repeat": ""})
+                e.update(rf)
+                e["id"] = zid
+                if not e.get("noteId"):
+                    e.pop("noteId", None)
+                new_ev[zid] = e
+                new_be[zid] = r
+            changed_ev = True
+            log("máy ← sự kiện", zid)
+
+    if changed_ev:
+        order = [e["id"] for e in local_ev if e.get("id") in new_ev]
+        order += [k for k in new_ev if k not in order]
+        if not write_json(EVENTS, [new_ev[k] for k in order], em):
+            return False
+
+    BASE.write_text(json.dumps({"notes": new_bn, "events": new_be}, ensure_ascii=False))
+    return True
+
+
+def mtimes():
+    return tuple(p.stat().st_mtime_ns if p.exists() else 0 for p in (NOTES, EVENTS))
+
+
+def daemon(n, cfg):
+    log("zone-c-notion chạy: theo dõi file trên máy, hỏi Notion mỗi 30s")
+    last_seen, last_sync, wait = None, 0.0, 30
+    while True:
+        m = mtimes()
+        due = time.time() - last_sync >= wait
+        if m != last_seen or due:
+            if m != last_seen and last_seen is not None:
+                time.sleep(2)  # đợi shell ghi xong (ghi chú lưu sau 0.6s khi ngừng gõ)
+            try:
+                if sync(n, cfg):
+                    last_seen = mtimes()
+                wait = 30
+            except (RuntimeError, OSError, urllib.error.URLError) as e:
+                log("lỗi:", e)
+                wait = min(wait * 2, 300)
+                last_seen = mtimes()
+            last_sync = time.time()
+        time.sleep(2)
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "daemon"
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__)
+        return
+    cfg = load_env()
+    n = Notion(cfg["NOTION_TOKEN"])
+    if cmd == "check":
+        a = len(n.query(cfg["NOTION_NOTES_DS"]))
+        b = len(n.query(cfg["NOTION_EVENTS_DS"]))
+        print(f"OK: đọc được Notion – {a} ghi chú, {b} sự kiện.")
+    elif cmd == "sync":
+        print("Đã đồng bộ." if sync(n, cfg) else "Shell đang ghi file, chạy lại sau.")
+    elif cmd == "daemon":
+        daemon(n, cfg)
+    else:
+        sys.exit(f"Không hiểu '{cmd}'. Xem: zone-c-notion help")
+
+
+if __name__ == "__main__":
+    main()

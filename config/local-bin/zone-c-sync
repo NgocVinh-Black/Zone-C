@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # zone-c-sync – giữ mọi máy dùng Zone-C giống hệt nhau, qua repo GitHub.
 #
-#   zone-c-sync               kéo repo mới nhất rồi chép ra máy (file cũ bị thay được backup)
+#   zone-c-sync               kéo repo mới nhất rồi chép ra máy (file cũ bị thay được backup;
+#                             file đang sửa trên máy mà chưa đẩy thì giữ lại, --force để ghi đè)
 #   zone-c-sync check         chỉ xem máy này khác repo chỗ nào, không đổi gì
 #   zone-c-sync collect       chép thay đổi trên máy NGƯỢC vào repo (để xem lại rồi tự commit)
 #   zone-c-sync push "msg"    collect + commit + push lên GitHub
@@ -89,14 +90,21 @@ check() {
 
 apply() {
     echo "Kéo repo: $REPO"
+    local old; old=$(git -C "$REPO" rev-parse HEAD)
     if ! git -C "$REPO" pull --ff-only -q; then
         echo "Không kéo được (repo trên máy có sửa chưa commit hoặc lệch nhánh). Xem: git -C $REPO status"
         exit 1
     fi
     local bk="$HOME/.local/state/zone-c-sync/$(date +%Y%m%d-%H%M%S)"
-    local rel live n=0 hypr=0 units=0
+    local rel live n=0 hypr=0 units=0 kept=0
     while IFS=$'\t' read -r rel live; do
         cmp -s "$REPO/$rel" "$live" 2>/dev/null && continue
+        # file trên máy đã sửa mà chưa đẩy (khác bản repo trước khi kéo): giữ lại, không ghi đè
+        if [ -e "$live" ] && [ "${FORCE:-0}" != 1 ] && ! git -C "$REPO" show "$old:$rel" 2>/dev/null | cmp -s - "$live"; then
+            echo "  ! giữ $rel (máy này đang sửa, chưa đẩy lên)"
+            kept=$((kept+1))
+            continue
+        fi
         if [ -e "$live" ]; then
             mkdir -p "$(dirname "$bk/${live#"$HOME"/}")"
             cp -a "$live" "$bk/${live#"$HOME"/}"
@@ -132,8 +140,9 @@ apply() {
         local err; err=$(hyprctl configerrors)
         [ -n "$err" ] && echo "Hyprland báo lỗi config:" && echo "$err"
     fi
-    if [ "$n" = 0 ]; then echo "Đã khớp với repo, không có gì để chép."
+    if [ "$n" = 0 ]; then echo "Không có gì để chép."
     else echo "Đã chép $n file. File cũ backup ở: $bk"; fi
+    [ "$kept" = 0 ] || echo "Giữ $kept file đang sửa trên máy. Đẩy lên: zone-c-sync push \"mô tả\" · Bỏ sửa, lấy bản repo: zone-c-sync --force"
 }
 
 collect() {
@@ -152,6 +161,7 @@ collect() {
 
 case "${1:-apply}" in
     apply|pull) apply ;;
+    --force|force) FORCE=1 apply ;;
     check|status|diff) check ;;
     collect) collect ;;
     push)
