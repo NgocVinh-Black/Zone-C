@@ -152,4 +152,32 @@ Mọi bản phân phối lại hoặc chỉnh sửa tiếp theo cũng phải gi�
 | `zone-c-sync check` | Xem máy khác repo chỗ nào, không đổi gì |
 | `zone-c-sync push "mô tả"` | Gom thay đổi trên máy vào repo, commit và push |
 
-Máy đã cài trước khi có lệnh này: `git clone https://github.com/NgocVinh-Black/Zone-C ~/Zone-C && ~/Zone-C/config/local-bin/zone-c-sync`.
+### Máy khác đang dùng Zone-C: làm gì để cập nhật
+
+**Lần đầu** (máy cài trước khi có `zone-c-sync`):
+
+```bash
+git clone https://github.com/NgocVinh-Black/Zone-C ~/Zone-C
+~/Zone-C/config/local-bin/zone-c-sync
+```
+
+Lệnh trên kéo repo về `~/Zone-C`, chép shell, Hyprland, script `~/.local/bin`, systemd user ra máy,
+cài luôn `zone-c-sync` vào `~/.local/bin`, reload Hyprland và bật các service (`ram-guard`, `zv1-notify`).
+
+**Các lần sau**, mỗi khi máy kia đã đẩy thay đổi lên:
+
+```bash
+zone-c-sync check   # (tuỳ chọn) xem sẽ đổi những gì
+zone-c-sync         # kéo về và áp dụng
+```
+
+**Sửa trên máy nào thì đẩy từ máy đó**: `zone-c-sync push "mô tả"`. Nên chạy `zone-c-sync` (kéo về) trước khi sửa,
+để hai máy không lệch nhau. Muốn push từ máy mới thì repo phải trỏ SSH và máy đã có SSH key trên GitHub:
+`git -C ~/Zone-C remote set-url origin git@github.com:NgocVinh-Black/Zone-C.git`.
+
+Lưu ý:
+- Nếu `zone-c-sync` báo "Không kéo được", repo trên máy đó đang có sửa chưa đẩy: chạy `zone-c-sync push "mô tả"`
+  trước, hoặc xem `git -C ~/Zone-C status`.
+- Không đồng bộ: chỉnh trong `/etc` (zram, sysctl), config `foot`/`fastfetch` (theme tự sinh), cài đặt riêng của máy
+  (`~/.config/zone-c/settings.json`). Ghi chú và lịch đồng bộ qua Notion, không qua repo.
+- Repo thêm gói mới (pacman/AUR) thì `zone-c-sync` không tự cài; chạy lại `install.sh` hoặc cài tay.

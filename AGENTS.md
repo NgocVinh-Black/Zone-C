@@ -21,6 +21,9 @@ Repo là nguồn gốc; file thật trên máy được chép ra từ đây. S�
 | `install/` | Trình cài đặt cho máy mới (`install/install.sh`, các module trong `install/modules/`) |
 
 - `zone-c-sync`: kéo repo rồi chép ra máy (có backup ở `~/.local/state/zone-c-sync/`); `check` để xem máy khác repo chỗ nào.
+- Người dùng có **nhiều máy Arch dùng chung bộ này**. Sau khi đẩy thay đổi, nhắc họ chạy `zone-c-sync` ở máy còn lại;
+  máy chưa có lệnh thì làm theo mục "Máy khác đang dùng Zone-C" trong `README.md`. Nếu thay đổi cần gói mới hoặc sửa `/etc`,
+  nói rõ vì `zone-c-sync` không làm hai việc đó.
 - `install.sh` khi chạy lại ở chế độ update **chỉ** cập nhật `src/` và `bin/`; đồng bộ đầy đủ thì dùng `zone-c-sync`.
 - `config/foot`, `config/fastfetch` bị `src/scripts/term_sync.sh` sinh lại theo theme: không đồng bộ, không sửa tay trên máy.
 - `src/assets/wallpapers/*.logo.json` trong repo ghi `@ZONEC@`; installer / `zone-c-sync` thay bằng đường dẫn thật. Đừng commit bản đã thay.
