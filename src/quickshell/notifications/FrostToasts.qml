@@ -222,15 +222,17 @@ PanelWindow {
                                    onClicked: { if (d.n && reply.text.trim() !== "") { d.n.sendInlineReply(reply.text.trim()); win.drop(d.uid); } } }
                     }
 
-                    // other actions
-                    Row {
+                    // other actions: wrap onto a new line instead of overflowing the card
+                    Flow {
+                        width: parent.width
                         readonly property var acts: d.n && d.n.actions ? d.n.actions.filter(a => a.identifier !== "default" && a.identifier !== "inline-reply") : []
                         visible: (d.k === "plain" || d.k === "progress" || d.k === "alert") && acts.length > 0
                         spacing: d.ak ? 8 : 6
                         Repeater {
                             model: parent.acts.slice(0, 3)
                             delegate: FBtn { required property var modelData; required property int index
-                                width: d.ak ? (body.width - 8) / 2 : implicitWidth
+                                // never wider than the card: an over-long label elides
+                                width: d.ak ? (body.width - 8) / 2 : Math.min(implicitWidth, body.width)
                                 height: d.ak ? 36 : 30; fontSize: d.ak ? 13 : 12; padX: 12; kind: index === 0 && d.ak !== "usb" ? "pri" : ""; text: modelData.text
                                 onClicked: { modelData.invoke(); win.drop(d.uid); } }
                         }

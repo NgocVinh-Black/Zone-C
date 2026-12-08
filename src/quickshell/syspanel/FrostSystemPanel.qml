@@ -277,8 +277,9 @@ Item {
                                     width: parent.width; height: visible ? 76 : 0
                                     RoundImage { y: 6; width: parent.width; height: 70; radius: 10; source: nt.showImg ? nt.img : "" }
                                 }
-                                Row {
+                                Flow {
                                     visible: nt.actions.length > 0
+                                    width: parent.width
                                     topPadding: 6
                                     spacing: 6
                                     Repeater {
@@ -286,6 +287,7 @@ Item {
                                         delegate: FBtn {
                                             required property var modelData
                                             required property int index
+                                            width: Math.min(implicitWidth, ntRow.width - 38 - 26 - 24)
                                             height: 30; fontSize: 12; padX: 12
                                             kind: index === 0 ? "pri" : ""
                                             text: modelData.text || modelData.label || ""

@@ -9,7 +9,7 @@
 Cấu hình: ~/.config/ram-guard/config  (tự nạp lại khi sửa, không cần restart)
 Log:      ~/.local/state/ram-guard/kills.log
 """
-import os, re, sys, time, signal, threading, subprocess
+import os, re, sys, json, time, signal, threading, subprocess
 from pathlib import Path
 
 HOME = Path.home()
@@ -17,6 +17,24 @@ CONF = HOME / ".config/ram-guard/config"
 LOG = HOME / ".local/state/ram-guard/kills.log"
 UID = os.getuid()
 ME = os.getpid()
+
+SHELL_SETTINGS = HOME / ".config/zone-c/settings.json"
+
+
+def lang_en():
+    """Theo ngôn ngữ giao diện của shell zone-c (general.language); không có thì theo LANG."""
+    try:
+        l = json.loads(SHELL_SETTINGS.read_text()).get("general", {}).get("language")
+        if isinstance(l, str) and l:
+            return l != "vi"
+    except (OSError, ValueError, AttributeError):
+        pass
+    return not os.environ.get("LANG", "").startswith("vi")
+
+
+def T(vi, en):
+    return en if lang_en() else vi
+
 
 DEFAULT_CONF = r"""# ram-guard – sửa file này để quyết định kill cái gì. Lưu là có hiệu lực ngay.
 #
@@ -162,7 +180,7 @@ def ranked(cfg):
     if cfg.v["FALLBACK"] == "biggest":
         rest = sorted((p for p in ps if p["pid"] not in seen and p["mb"] >= minmb),
                       key=lambda p: -p["mb"])
-        out += [("(fallback: to nhất)", p) for p in rest]
+        out += [("(fallback)", p) for p in rest]
     return out
 
 
@@ -196,6 +214,13 @@ def gb(mb):
     return f"{mb / 1024:.1f}GB"
 
 
+def label(p):
+    """Tên dễ đọc: comm bị kernel cắt 15 ký tự ("next-server (v1"), nên lấy từ argv[0] rồi bỏ phần ngoặc."""
+    first = p["cmd"].split(" (")[0].split()[0] if p["cmd"] else p["comm"]
+    name = os.path.basename(first) or p["comm"]
+    return short(name, 24)
+
+
 def same_proc(p):
     try:
         with open(f"/proc/{p['pid']}/stat") as f:
@@ -224,9 +249,11 @@ def kill(name, p, why):
     avail = meminfo()[0]
     log_line(f"KILL [{why}] {name}: PID {p['pid']} {p['comm']} {gb(p['mb'])} | {short(p['cmd'], 160)} "
              f"| RAM trống sau: {gb(avail)}")
-    notify(f"ram-guard đã kill: {name}",
-           f"PID {p['pid']} · {p['comm']} · giải phóng ~{gb(p['mb'])}\n{short(p['cmd'])}\n"
-           f"Lý do: {why}. Xem lại: ram-guard log",
+    notify(T(f"ram-guard đã kill: {name}", f"ram-guard killed: {name}"),
+           T(f"PID {p['pid']} · {label(p)} · giải phóng ~{gb(p['mb'])}\n{short(p['cmd'])}\n"
+             f"Lý do: {why}. Xem lại: ram-guard log",
+             f"PID {p['pid']} · {label(p)} · freed ~{gb(p['mb'])}\n{short(p['cmd'])}\n"
+             f"Reason: {why}. History: ram-guard log"),
            urgency="critical")
     return True
 
@@ -248,14 +275,17 @@ class Warner:
 
     def _run(self, cands, avail, swapfree):
         try:
-            acts = [(f"k{i}", f"Kill {n}: {p['comm']} ({gb(p['mb'])})") for i, (n, p) in enumerate(cands)]
-            body = (f"RAM trống còn {gb(avail)}, swap trống {gb(swapfree)}.\n"
-                    f"Nếu tiếp tục giảm, sẽ tự kill: {cands[0][0]} – {cands[0][1]['comm']} "
-                    f"({gb(cands[0][1]['mb'])}).\nBấm nút để kill ngay cái bạn chọn.")
-            choice = notify("RAM sắp đầy", body, "critical", acts, wait=True)
+            # nhãn nút ngắn: tên nhóm + dung lượng; chi tiết tiến trình nằm ở thân thông báo
+            acts = [(f"k{i}", f"Kill {n} · {gb(p['mb'])}") for i, (n, p) in enumerate(cands)]
+            n0, p0 = cands[0]
+            body = T(f"RAM trống {gb(avail)}, swap trống {gb(swapfree)}.\n"
+                     f"Nếu còn giảm sẽ tự kill: {n0} ({label(p0)}, {gb(p0['mb'])}).",
+                     f"Free RAM {gb(avail)}, free swap {gb(swapfree)}.\n"
+                     f"If it keeps dropping, will auto-kill: {n0} ({label(p0)}, {gb(p0['mb'])}).")
+            choice = notify(T("RAM sắp đầy", "RAM almost full"), body, "critical", acts, wait=True)
             if choice.startswith("k") and choice[1:].isdigit():
                 n, p = cands[int(choice[1:])]
-                kill(n, p, "bạn chọn từ thông báo")
+                kill(n, p, T("bạn chọn từ thông báo", "chosen from notification"))
         finally:
             self.busy = False
 
@@ -273,16 +303,17 @@ def daemon():
         panic = avail < v["PANIC_AVAIL_MB"]
         crit = avail < v["KILL_AVAIL_MB"] and swapfree < v["KILL_SWAP_FREE_MB"]
         if panic or crit:
-            why = (f"RAM trống {avail}MB < {v['PANIC_AVAIL_MB']}MB" if panic else
-                   f"RAM trống {avail}MB, swap trống {swapfree}MB")
+            why = (T(f"RAM trống {avail}MB < {v['PANIC_AVAIL_MB']}MB", f"free RAM {avail}MB < {v['PANIC_AVAIL_MB']}MB") if panic else
+                   T(f"RAM trống {avail}MB, swap trống {swapfree}MB", f"free RAM {avail}MB, free swap {swapfree}MB"))
             cands = ranked(cfg)
             if cands and kill(*cands[0], why):
                 time.sleep(3)  # cho kernel thu hồi bộ nhớ rồi mới đo lại
                 continue
             if not cands:
                 log_line(f"NGUY HIỂM: {why} nhưng không có ứng viên nào được phép kill")
-                notify("RAM gần tràn – không có gì để kill",
-                       "Không tiến trình nào khớp [kill] (FALLBACK=none hoặc đều nằm trong [never]).",
+                notify(T("RAM gần tràn – không có gì để kill", "RAM nearly full – nothing to kill"),
+                       T("Không tiến trình nào khớp [kill] (FALLBACK=none hoặc đều nằm trong [never]).",
+                         "No process matches [kill] (FALLBACK=none or all are in [never])."),
                        "critical")
                 time.sleep(30)
                 continue

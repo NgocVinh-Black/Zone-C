@@ -14,7 +14,9 @@ Rectangle {
     signal clicked()
 
     implicitHeight: 36
-    implicitWidth: row.implicitWidth + padX * 2
+    // width from the label's natural size (not row.implicitWidth) so a narrower width can elide the label
+    readonly property real iconW: icon !== "" ? iconSize + (text !== "" ? 7 : 0) : 0
+    implicitWidth: iconW + (text !== "" ? label.implicitWidth : 0) + padX * 2
     radius: 11
     color: kind === "pri" ? (hovered ? Fz.hi : Fz.acc)
          : kind === "danger" ? Fz.redA(0.16)
@@ -29,7 +31,8 @@ Rectangle {
         spacing: 7
         layoutDirection: root.iconRight ? Qt.RightToLeft : Qt.LeftToRight
         FIcon { visible: root.icon !== ""; name: root.icon; size: root.iconSize; color: root.fgColor; anchors.verticalCenter: parent.verticalCenter }
-        FText { visible: root.text !== ""; text: root.text; color: root.fgColor; px: root.fontSize; weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+        FText { id: label; visible: root.text !== ""; text: root.text; elide: Text.ElideRight
+                width: Math.max(0, Math.min(implicitWidth, root.width - root.padX * 2 - root.iconW)); color: root.fgColor; px: root.fontSize; weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
     }
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
 }
