@@ -32,6 +32,7 @@ Repo là nguồn gốc; file thật trên máy được chép ra từ đây. S�
 
 Repo **công khai**. Không commit: `~/.local/state/zone-c/` (ghi chú `notes.json`, lịch `calendar/events.json`…),
 `~/.config/zone-c/settings.json` của máy, khoá API (`~/.config/zone-c/notion.env`), mật khẩu, email.
+Ngoại lệ duy nhất: `config/zone-c/notion.env.gpg` là khoá Notion đã mã hoá bằng mật khẩu (tạo bằng `zone-c-notion setup`), giữ nguyên.
 Ghi chú và lịch đồng bộ giữa các máy qua Notion (trang "Zone-C", 2 database "Ghi chú" và "Lịch"), không qua git:
 - `config/local-bin/zone-c-notion` + `config/systemd/user/zone-c-notion.service`: chạy nền, đồng bộ hai chiều giữa
   `notes.json` / `calendar/events.json` và Notion (so 3 bên: file máy, Notion, lần đồng bộ trước ở `notion-sync.json`).
