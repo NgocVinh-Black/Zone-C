@@ -20,7 +20,8 @@ if [ "$1" = "--show" ]; then
     row "Super+W / Super+G" "Chrome"
     row "Super+C" "VS Code"
     row "Super+E" "Trình quản lý file"
-    row "Ctrl+Alt+V" "Chỉnh âm thanh"
+    row "Ctrl+Alt+V  /  Ctrl+Alt+B" "Âm thanh  /  Bluetooth"
+    row "Super+." "Emoji & ký tự"
     row "Super+/" "Bảng phím tắt này"
 
     head "BẢNG CỦA ZONE-C"
@@ -29,7 +30,8 @@ if [ "$1" = "--show" ]; then
     row "Super+S  /  Super+N" "Lịch  /  Mạng"
     row "Super+Shift+V" "Âm lượng"
     row "Super+Shift+W" "Chọn hình nền"
-    row "Super+H" "Cài đặt / hướng dẫn"
+    row "Super+I  /  Super+H" "Cài đặt"
+    row "Super+Alt+W" "Chỉnh widget màn hình"
     row "Super+A  /  Super+R" "Tự ẩn bar  /  Tải lại shell"
 
     head "CỬA SỔ"
@@ -44,6 +46,7 @@ if [ "$1" = "--show" ]; then
     row "Super+Alt+mũi tên" "Đổi kích thước"
     row "Super+=  /  Super+-" "Rộng ra  /  hẹp lại"
     row "Super+Shift+=  /  Super+Shift+-" "Cao lên  /  thấp xuống"
+    row "Super+O  /  Super+J" "Đổi hướng chia  /  giữ hướng chia"
     row "Super+chuột trái (giữ Super+Z)" "Kéo cửa sổ"
     row "Super+chuột phải (giữ Super+X)" "Kéo đổi kích thước"
 
@@ -59,9 +62,11 @@ if [ "$1" = "--show" ]; then
     row "Ctrl+Alt+Tab  /  +Shift" "Tab kế tiếp  /  tab trước"
 
     head "WORKSPACE"
+    row "Super+Tab" "Tổng quan cửa sổ"
     row "Super+1…0" "Sang workspace 1–10"
     row "Super+Shift+1…0 (hoặc Alt)" "Chuyển cửa sổ sang đó"
     row "Ctrl+Super+1…0  /  +Alt" "Nhóm workspace: sang / chuyển"
+    row "Ctrl+Super+Shift+1…0" "Chuyển TẤT CẢ cửa sổ sang đó"
     row "Ctrl+Super+←/→" "Workspace trước / sau"
     row "Super+PgUp/PgDn, Super+cuộn" "Workspace trước / sau"
     row "Ctrl+Super+cuộn" "Nhảy 10 workspace"
@@ -86,6 +91,8 @@ if [ "$1" = "--show" ]; then
     row "Super+Shift+M  /  phím Mute" "Tắt tiếng loa"
     row "Phím âm lượng  /  độ sáng" "Tăng giảm âm lượng / độ sáng"
     row "Phím Mic" "Tắt / bật micro"
+    row "Super+Alt+ =  /  -" "Phóng to  /  thu nhỏ màn hình"
+    row "Ctrl+Space" "Bật / tắt gõ tiếng Việt"
 
     printf "\e[1;35m  PHÍM TẮT  —  Super = phím Windows\e[0m\n"
     n=$(( ${#L[@]} > ${#RR[@]} ? ${#L[@]} : ${#RR[@]} ))

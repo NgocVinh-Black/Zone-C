@@ -33,8 +33,10 @@ hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
 -- Chuyen TAT CA cua so cua workspace dang dung sang workspace i, roi nhay theo (CTRL + SUPER + SHIFT + so)
 local function move_all_windows(target)
   local ws = hl.get_active_workspace()
+  local wins = ws and hl.get_workspace_windows(ws.id) or {}
+  hl.exec_cmd("logger -t move-all 'tu " .. (ws and ws.id or "nil") .. " sang " .. target .. ": " .. #wins .. " cua so'")
   if not ws or ws.id == target then return end
-  for _, w in ipairs(hl.get_workspace_windows(tostring(ws.id)) or {}) do
+  for _, w in ipairs(wins) do
     hl.dispatch(hl.dsp.window.move({ workspace = tostring(target), window = "address:" .. w.address, follow = false }))
   end
   hl.dispatch(hl.dsp.exec_cmd("zone-c msg workspace " .. target))

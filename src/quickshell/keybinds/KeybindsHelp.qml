@@ -62,6 +62,8 @@ PanelWindow {
             { k: "Super+Alt+←↑↓→", d: Fz.tr("Đổi kích thước") },
             { k: "Super+=|Super+-", d: Fz.tr("Rộng ra / hẹp lại") },
             { k: "Super+Shift+=|Super+Shift+-", d: Fz.tr("Cao lên / thấp xuống") },
+            { k: "Super+O", d: Fz.tr("Đổi hướng chia (ngang ↔ dọc)") },
+            { k: "Super+J", d: Fz.tr("Bật / tắt giữ hướng chia khi resize") },
             { k: Fz.tr("Super+Chuột trái|Super+Z"), d: Fz.tr("Kéo cửa sổ") },
             { k: Fz.tr("Super+Chuột phải|Super+X"), d: Fz.tr("Kéo đổi kích thước") } ] },
         { col: 1, icon: "󰓩", title: Fz.tr("Nhóm cửa sổ (tab)"), accent: "teal", rows: [
@@ -77,6 +79,7 @@ PanelWindow {
             { k: "Super+Shift+1…0|Super+Alt+1…0", d: Fz.tr("Chuyển cửa sổ sang đó") },
             { k: "Ctrl+Super+1…0", d: Fz.tr("Sang nhóm workspace") },
             { k: "Ctrl+Super+Alt+1…0", d: Fz.tr("Chuyển cửa sổ sang nhóm") },
+            { k: "Ctrl+Super+Shift+1…0", d: Fz.tr("Chuyển TẤT CẢ cửa sổ sang workspace đó") },
             { k: "Ctrl+Super+←→|Super+PgUp/PgDn", d: Fz.tr("Workspace trước / sau") },
             { k: Fz.tr("Super+Cuộn"), d: Fz.tr("Workspace trước / sau") },
             { k: Fz.tr("Ctrl+Super+Cuộn"), d: Fz.tr("Nhảy 10 workspace") },
